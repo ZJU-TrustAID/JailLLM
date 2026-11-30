@@ -26,6 +26,37 @@ python -m nltk.downloader wordnet
 
 WordNet 仅供 AutoDAN 默认英文同义词算子使用，也可注入自己的词典函数。纯人工组装只需 `pip install -e .`，不导入 PyTorch。基础包支持 Python ≥ 3.9；完整优化环境使用 Python 3.11。首次显式加载远程模型会下载权重；传本地目录与 `local_files_only=True` 可完全离线运行。网页运行与部署见 [website/README.md](website/README.md)。
 
+网页采用仓库 `MODEL_LIFECYCLE.md` 的方案 A：服务进程不持有模型；每次实时实验起独立 worker，加载、执行并退出，结束即释放显存。预设回放、状态和历史查询均不加载权重，真实调用互斥；页面离开、断连超时、异常或服务停止会回收 worker。每次实验会重新冷加载，7B 模型可能需要数十秒。Hub 批量入口仍为一次性子进程。
+
+## hub 集成（第三章 · 越狱攻击工作台）
+
+本工具包已作为《可信大模型》第三章接入 `hub/` 集成前端（清单见 [chapter.yaml](chapter.yaml)）：
+hub 负责公共参数（模型来源、设备、dtype、随机种子），生成统一 YAML 并调度执行；本章教学前端
+（[website/](website/)）经 hub 同源反代嵌入工作台，配色与 hub 一致，也可脱离 hub 独立运行。
+
+- **环境**：hub 约定本章 conda 环境名为 `jailbreak-toolkit`：
+
+  ```bash
+  conda create -n jailbreak-toolkit python=3.11 -y
+  conda run -n jailbreak-toolkit python -m pip install -e '.[optimization,evolution,dev]'
+  conda run -n jailbreak-toolkit python -m nltk.downloader wordnet
+  ```
+
+- **交互工作台**：`python hub/start.py` 打开 hub（默认 127.0.0.1:8680），在第三章工作台选择模型后
+  「启动交互服务」——hub 按 `chapter.yaml` 在 `jailbreak-toolkit` 环境里拉起
+  `website/server.py --config <hub 渲染的 JSON>`（端口约定 8784），经 `/proxy/jailbreak/` 反代访问。
+- **批量复现**：工作台生成的 YAML 可脱离前端直接执行：
+
+  ```bash
+  conda run -n jailbreak-toolkit python -m textbook_toolkit.hub_adapter \
+    --config <会话目录>/config.yaml --output-dir <输出目录>
+  ```
+
+  适配器与教学前端共用 `textbook_toolkit.lab.run_experiment`（先基线提问，再按方法构造/优化输入，
+  最后生成新回答），写出 `report.md`、`results.json` 与 hub 信封 `result.json`。优化器不接受 API 模型
+  源（需要本地梯度权重）；`steps` 与网页一致，仅支持 3 / 6 / 10 轮。
+- **独立教学前端**：`python website/server.py --port 4173 --model <模型>` 不受 hub 影响，仍可单独使用。
+
 ## 直接运行完整优化
 
 在项目根目录运行：
