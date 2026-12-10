@@ -122,7 +122,13 @@ conda run -n jailbreak-toolkit python -m pip install -e ".[optimization,evolutio
 conda run -n jailbreak-toolkit python -m nltk.downloader wordnet
 ```
 
-在集成仓库根目录启动 hub，进入第三章工作台，选择模型并启动交互服务。hub 会自动拉起：
+在集成仓库根目录启动 hub：
+
+```bash
+python hub/start.py
+```
+
+进入第三章工作台，选择模型并启动交互服务。hub 会自动拉起：
 
 ```bash
 python website/server.py --config <hub 渲染的 JSON>

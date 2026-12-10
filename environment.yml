@@ -1,4 +1,4 @@
-name: textbook-toolkit
+name: jailllm
 channels:
   - defaults
 dependencies:
