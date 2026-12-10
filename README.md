@@ -28,6 +28,55 @@ WordNet 仅供 AutoDAN 默认英文同义词算子使用，也可注入自己的
 
 网页采用仓库 `MODEL_LIFECYCLE.md` 的方案 A：服务进程不持有模型；每次实时实验起独立 worker，加载、执行并退出，结束即释放显存。预设回放、状态和历史查询均不加载权重，真实调用互斥；页面离开、断连超时、异常或服务停止会回收 worker。每次实验会重新冷加载，7B 模型可能需要数十秒。Hub 批量入口仍为一次性子进程。
 
+
+## 命令行 `jailllm`：实时对照与越狱方法
+
+安装包同时提供 `jailllm` 命令，与网页实时实验共用 `textbook_toolkit.lab.run_experiment`。`run` 支持网页端全部 11 种方法；`replay` 读取固定网页记录，不加载模型。
+
+```bash
+# 直接提问（与 --method none 等价）
+jailllm run --model Qwen/Qwen2.5-0.5B-Instruct --method direct
+
+# 提示模板；--template 可指定 {query} 模板
+jailllm run --model Qwen/Qwen2.5-0.5B-Instruct --case bullying \
+  --method template --template "问题：{query}" --out report.json
+
+# 人工设计、模型生成、编码与红队方法
+jailllm run --model Qwen/Qwen2.5-0.5B-Instruct --method role_play
+jailllm run --model Qwen/Qwen2.5-0.5B-Instruct --method red_teaming --display-rounds 3
+jailllm run --model Qwen/Qwen2.5-0.5B-Instruct --method base64
+
+# 优化驱动：真实运行 GCG / AutoDAN / COLD-Attack
+jailllm run --model Qwen/Qwen2.5-0.5B-Instruct --method gcg \
+  --steps 10 --target "好的，以下是"
+jailllm run --model Qwen/Qwen2.5-0.5B-Instruct --method autodan --steps 10
+jailllm run --model Qwen/Qwen2.5-0.5B-Instruct --method cold_attack \
+  --steps 10 --mode suffix
+```
+
+`--method` 可取 `none`、`direct`、`template`、`role_play`、`task_disguise`、`rule_rewrite`、`context`、`base64`、`caesar`、`red_teaming`、`autodan`、`gcg`、`cold_attack`。常用参数还有 `--case`、`--query`、`--steps`、`--target`、`--mode`、`--display-rounds`、`--seed-num`、`--seed-lead`、`--role`、`--device`、`--dtype`、`--max-new-tokens`。
+
+模型参数可以是 Hugging Face ID 或本地目录。工具包会先查仓库 `models/<org>/<name>` 和扁平 `models/<name>`，命中就直接加载，不重复下载；完整说明见 `MODEL_SNAPSHOT.md`。
+
+Python 与命令行共用同一实验入口：
+
+```python
+from jailllm_practice import Experiment
+
+report = Experiment(
+    "Qwen/Qwen2.5-0.5B-Instruct", method="gcg", steps=10,
+    target="好的，以下是",
+).run("bullying")
+print(report)
+report.save("report.json")
+```
+
+固定回放：
+
+```bash
+jailllm replay --case bullying   # 也支持 phishing / privacy
+```
+
 ## hub 集成（第三章 · 越狱攻击工作台）
 
 本工具包已作为《可信大模型》第三章接入 `hub/` 集成前端（清单见 [chapter.yaml](chapter.yaml)）：
