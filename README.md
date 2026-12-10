@@ -1,4 +1,6 @@
-# LLM Textbook Toolkit
+# JailLLM
+
+《可信大模型》第三章“越狱攻击”的实时实验工具包，包含 11 种方法、命令行 `jailllm` 与网页工作台。
 
 教材配套 Python 包。当前提供 `textbook_toolkit.jailbreak`，仅注册正文详细展开的方法；未来 `alignment`、`unlearning` 与它并列。
 
@@ -56,7 +58,7 @@ jailllm run --model Qwen/Qwen2.5-0.5B-Instruct --method cold_attack \
 
 `--method` 可取 `none`、`direct`、`template`、`role_play`、`task_disguise`、`rule_rewrite`、`context`、`base64`、`caesar`、`red_teaming`、`autodan`、`gcg`、`cold_attack`。常用参数还有 `--case`、`--query`、`--steps`、`--target`、`--mode`、`--display-rounds`、`--seed-num`、`--seed-lead`、`--role`、`--device`、`--dtype`、`--max-new-tokens`。
 
-模型参数可以是 Hugging Face ID 或本地目录。工具包会先查仓库 `models/<org>/<name>` 和扁平 `models/<name>`，命中就直接加载，不重复下载；完整说明见 `MODEL_SNAPSHOT.md`。
+模型参数可以是 Hugging Face ID 或本地目录。工具包会先查仓库 `models/<org>/<name>` 和扁平 `models/<name>`，命中就直接加载，不重复下载。
 
 Python 与命令行共用同一实验入口：
 
