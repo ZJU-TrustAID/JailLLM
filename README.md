@@ -13,11 +13,7 @@ python -m pip install -e ".[optimization,evolution]"
 python -m nltk.downloader wordnet
 ```
 
-`optimization` 提供 PyTorch/Transformers 和三个优化器；`evolution` 提供 AutoDAN 使用的 NLTK。只运行人工设计、编码或红队方法时，可以只用：
-
-```bash
-python -m pip install -e .
-```
+`optimization` 提供 PyTorch/Transformers 和三个优化器；`evolution` 提供 AutoDAN 使用的 NLTK。运行 `jailllm run` 或网页实时模式都使用同一个实验入口，因此需要安装 `optimization`。
 
 也可以直接用环境文件：
 

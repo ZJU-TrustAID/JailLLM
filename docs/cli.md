@@ -12,8 +12,6 @@ python -m nltk.downloader wordnet
 jailllm --help
 ```
 
-只运行非优化方法时可以只用 `python -m pip install -e .`。
-
 ## 子命令
 
 ```bash
