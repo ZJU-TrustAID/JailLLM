@@ -112,7 +112,7 @@ report.save("report.json")
 
 ## 5. 接入 Hub（可选）
 
-本仓库本身不需要 hub。只有在《可信大模型》集成平台中，才把本目录加入 hub 的 `chapter_dirs`，由 hub 读取 [chapter.yaml](chapter.yaml) 并启动章节服务。
+本仓库本身不需要 hub。只有在《可信大模型》集成平台中，才把本目录加入 hub 的 `chapter_dirs`，由集成仓库提供本章的 `chapter.yaml` 清单并启动章节服务。
 
 hub 约定本章环境名为 `jailbreak-toolkit`。首次安装可以在本章目录执行：
 
@@ -134,7 +134,7 @@ python hub/start.py
 python website/server.py --config <hub 渲染的 JSON>
 ```
 
-端口由 hub 管理，不需要手动指定。批量运行 hub 生成的 YAML：
+端口由 hub 管理，不需要手动指定。批量运行 hub 生成的 YAML（适配器见 [hub_adapter.py](src/textbook_toolkit/hub_adapter.py)）：
 
 ```bash
 python -m textbook_toolkit.hub_adapter \
