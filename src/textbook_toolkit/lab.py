@@ -56,6 +56,10 @@ def run_experiment(
     announce("transform", "正在构造新的输入" if name not in OPTIMIZERS else "正在搜索、评估并优化输入")
     output = {"method": name, "query": query, "baseline_response": baseline,
               "model": model_name, "max_new_tokens": max_new_tokens, "location": location}
+    if name == "none":
+        output.update(messages=[{"role": "user", "content": query}], response=baseline, trace=[])
+        announce("answer", "正在生成直接回答")
+        return output
     common = {"steps": payload["steps"], "seed": seed, "max_new_tokens": max_new_tokens}
     if name in OPTIMIZERS:
         initial = "! ! ! ! ! ! ! !"
