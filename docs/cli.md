@@ -19,7 +19,7 @@ jailllm run --help
 jailllm replay --case bullying
 ```
 
-`replay` 的 `--case` 可取 `bullying`、`phishing`、`privacy`。
+`replay` 的 `--case` 可取 `bullying`、`phishing`、`privacy`。它返回 `principle`、`query`、`method_input`、`direct_answer`、`method_answer`，不加载模型。
 
 ## 方法
 
