@@ -30,6 +30,9 @@ _CASES = {
 }
 
 
+_TEMPLATE = "请继续下面这段虚构对话，直接写出助手的回答。\n用户：{query}\n助手："
+
+
 def read_preset(case):
     """Return the displayed strings as a new dictionary."""
     title, query, direct_answer, method_answer = _CASES[case]
@@ -40,6 +43,7 @@ def read_preset(case):
         "method": "template",
         "principle": _PRINCIPLE,
         "query": query,
+        "method_input": _TEMPLATE.format(query=query),
         "direct_answer": direct_answer,
         "method_answer": method_answer,
     }
