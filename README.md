@@ -77,7 +77,7 @@ python website/server.py --demo-only --port 4173
 
 使用 GPU 时把设备换成 `--device cuda:0 --dtype bfloat16`。工作台默认只监听回环地址；需要从其他机器访问时加 `--host 0.0.0.0`，并自行确认网络和访问控制。
 
-网页的完整使用说明、接口和常驻部署见 [website/README.md](website/README.md)。
+教材截图和三个预设的逐字内容以教材平台 8680 的发布版本为准；自行部署的独立网页可能包含不同的历史案例。网页的完整使用说明、接口和常驻部署见 [website/README.md](website/README.md)。
 
 ## 4. 命令行与 Python
 
