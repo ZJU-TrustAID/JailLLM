@@ -25,7 +25,7 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
 TOOLKIT = ROOT.parent
-REPO_ROOT = next((parent for parent in Path(__file__).resolve().parents if (parent / "versions.json").is_file()), TOOLKIT.parent)
+REPO_ROOT = TOOLKIT
 UPDATE_SCRIPT = REPO_ROOT / "scripts" / "one_click_update.py"
 sys.path.insert(0, str(TOOLKIT / "src"))
 os.environ.setdefault("HF_HUB_OFFLINE", "1")

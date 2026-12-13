@@ -1,6 +1,6 @@
 /* update.js — 版本角标与更新提醒（各章节前端独立运行，与 hub 解耦）。
  * 远端唯一事实源是仓库根 versions.json（main 分支）：官网版本代理优先（官网服务器代拉并统计拉取次数），
- * 不可达时回退 raw.githubusercontent / jsdelivr 直连；CHANGELOG 与 Releases 链接始终直连 GitHub。
+ * 版本检查仅通过官网中转；CHANGELOG 与 Releases 链接始终直连 GitHub。
  * 无网络时静默降级为普通版本角标，点角标可手动重查。
  * 测试钩子：localStorage["update.test.local"] / ["update.test.remote"] 可分别强制本地 / 远端版本号。
  * 样式（.tupd-*）见同目录 styles.css。 */
@@ -9,22 +9,22 @@
 (function () {
   // ↓ 本章差异点：组件键（versions.json 的键）、CHANGELOG 路径、本地版本接口。
   const COMPONENT = "jailbreak";
-  const CHANGELOG_PATH = "Jailbreak-tookit/CHANGELOG.md";
+  const CHANGELOG_PATH = "CHANGELOG.md";
   const VERSION_API = "api/version";
   const VERSION_KEY = "version";
   const LABEL = "越狱攻击实验台";
 
-  const REPO = "ZJU-TrustAID/trustllm-toolkit";
+  const REPO = "ZJU-TrustAID/JailLLM";
   const UPDATE_SITE = "https://trustllm.trustaid.net";
   const TIMEOUT_MS = 5000;
   const GITHUB_SOURCES = (path) => [
     `https://raw.githubusercontent.com/${REPO}/main/${path}`,
     `https://cdn.jsdelivr.net/gh/${REPO}@main/${path}`,
   ];
-  // 版本号优先走官网代理（官网按组件与本地版本统计拉取次数）；官网不可达时仍可直连 GitHub 检查。
+  // 版本号优先走官网代理（官网按组件与本地版本统计拉取次数）；官网不可达时显示检查失败，不绕过官网。
   const VERSION_SOURCES = () => [
-    `${UPDATE_SITE}/api/toolkit/versions/?c=${COMPONENT}&i=${encodeURIComponent(installId())}` + (localVersion ? `&v=${encodeURIComponent(localVersion)}` : ""),
-    ...GITHUB_SOURCES("versions.json"),
+    `${UPDATE_SITE}/api/toolkit/versions/?c=${COMPONENT}&i=${encodeURIComponent(installId())}` +
+      (localVersion ? `&v=${encodeURIComponent(localVersion)}` : ""),
   ];
 
   let localVersion = "";

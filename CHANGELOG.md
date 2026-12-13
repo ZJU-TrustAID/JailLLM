@@ -2,6 +2,13 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。各章工具包版本互相独立：发布新版本时同步仓库根 `versions.json` 的 `jailbreak` 键并打 tag `jailbreak-vX.Y.Z`。本文件记录章节整体（教学前端 `website/` + Python 工具包）面向用户的变化。
 
+## [Unreleased]
+
+### Changed
+
+- 独立仓库更新链路补齐：新增仓库根 `versions.json`、`chapter.yaml`、`chapter.en.yaml` 与 `scripts/one_click_update.py`；`website/server.py` 固定在本仓库根目录定位更新脚本。
+- `website/dist/update.js` 的 CHANGELOG 与 Releases 链接指向本仓库；版本检查只走官网 `/api/toolkit/versions` 中转，官网不可达时提示检查失败，不再直连 GitHub/CDN 兜底。
+
 ## [1.0.2] - 2026-11-23
 
 ### Added
