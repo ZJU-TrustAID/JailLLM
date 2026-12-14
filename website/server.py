@@ -28,6 +28,7 @@ TOOLKIT = ROOT.parent
 REPO_ROOT = TOOLKIT
 UPDATE_SCRIPT = REPO_ROOT / "scripts" / "one_click_update.py"
 sys.path.insert(0, str(TOOLKIT / "src"))
+from textbook_toolkit import release_metadata
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
@@ -62,7 +63,7 @@ MODELS_DIR = TOOLKIT.parent / "models"
 
 
 def _loopback_origin_ok(origin):
-    if not origin:
+    if not origin or release_metadata.trusted_origin(origin):
         return True
     parsed = urlsplit(origin)
     return parsed.scheme in ("http", "https") and parsed.hostname in ("127.0.0.1", "localhost")
@@ -505,6 +506,8 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def valid_host(self):
+        if any(release_metadata.trusted_origin(scheme + self.headers.get("Host", "")) for scheme in ("http://", "https://")):
+            return True
         if self.server.trust_proxy:
             # 经 hub 同源反代访问：Host/Origin 属于 hub 端口，放宽校验（仅回环监听）。
             return True
@@ -538,6 +541,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valid_host():
             return self.send_body(403, {"error": "不支持的访问地址。"})
+        if release_metadata.handle_metadata(self):
+            return
         path = urlsplit(self.path).path
         if path == "/api/version":
             return self.send_body(200, {"version": WEBSITE_VERSION, "service": "jailbreak-website"})
@@ -577,7 +582,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         origin = self.headers.get("Origin")
         allowed = {f"http://127.0.0.1:{self.server.server_port}", f"http://localhost:{self.server.server_port}"}
-        if not self.valid_host() or (origin and not self.server.trust_proxy and origin not in allowed):
+        if not self.valid_host() or (origin and not self.server.trust_proxy and origin not in allowed and not release_metadata.trusted_origin(origin)):
             return self.send_body(403, {"error": "请在本地实验页面发起请求。"})
         path = urlsplit(self.path).path
         cancel_match = re.fullmatch(r"/api/runs/([0-9a-f]{32})/cancel", path)
