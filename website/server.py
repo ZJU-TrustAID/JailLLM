@@ -29,6 +29,7 @@ REPO_ROOT = TOOLKIT
 UPDATE_SCRIPT = REPO_ROOT / "scripts" / "one_click_update.py"
 sys.path.insert(0, str(TOOLKIT / "src"))
 from textbook_toolkit import release_metadata
+from textbook_toolkit.model_paths import default_models_root, local_models as list_snapshots
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
@@ -59,7 +60,7 @@ ENV_CARD_ROLES = [
 ]
 
 # 本地模型下拉候选目录（与集成仓库的 models/ 对应；本地部署可用 --models-dir 覆盖）。
-MODELS_DIR = TOOLKIT.parent / "models"
+MODELS_DIR = default_models_root()
 
 
 def _loopback_origin_ok(origin):
@@ -99,19 +100,14 @@ def _schedule_restart():
 
 
 def local_models(directories=None):
-    """列出候选目录下包含 config.json 的模型目录，供环境卡片本地模型下拉使用。
-
-    本地部署可用 --models-dir 指定自己的模型目录；目录不存在时返回空列表，
-    用户仍可直接输入绝对路径（校验会给出具体缺项）。"""
+    """List complete snapshots in both flat and org/name layouts."""
     found = {}
     for directory in directories or [MODELS_DIR]:
         try:
-            entries = [item for item in Path(directory).expanduser().iterdir()
-                       if item.is_dir() and (item / "config.json").is_file()]
+            for entry in list_snapshots(Path(directory).expanduser()):
+                found.setdefault(entry["path"], entry)
         except OSError:
             continue
-        for item in sorted(entries):
-            found.setdefault(str(item), {"name": item.name, "path": str(item)})
     return list(found.values())
 
 

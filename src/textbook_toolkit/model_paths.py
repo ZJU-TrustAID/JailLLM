@@ -47,6 +47,9 @@ def use_default_hf_endpoint() -> None:
 
 def default_models_root(root: Path | None = None) -> Path:
     """``models/`` of the integrated repository; the package's own ``models/`` when deployed standalone."""
+    override = os.environ.get("TRUSTLLM_MODELS_ROOT", "").strip()
+    if override:
+        return Path(override).expanduser().resolve()
     root = Path(root) if root is not None else ROOT
     return (root.parent if (root.parent / "hub").is_dir() else root) / "models"
 
