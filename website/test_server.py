@@ -4,11 +4,22 @@ from http.server import ThreadingHTTPServer
 import json
 import threading
 import unittest
+from unittest.mock import patch
 
 import server
 
 
 class DemoHTTPTests(unittest.TestCase):
+    @patch("server.subprocess.run")
+    def test_standalone_device_list(self, run):
+        run.return_value.stdout = "0, L40, 1024, 46068\ninvalid\n2, A100, 80, 80000\n"
+        with patch.dict(server.os.environ, {"CUDA_VISIBLE_DEVICES": "2,0"}):
+            gpus = server.local_devices()
+        self.assertEqual([(g["index"], g["name"], g["memory_free_mb"]) for g in gpus],
+                         [(0, "A100", 79920), (1, "L40", 45044)])
+        run.side_effect = FileNotFoundError()
+        self.assertEqual(server.local_devices(), [])
+
     def test_demo_serves_presets_but_rejects_live_jobs_and_source_access(self):
         httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
         httpd.trust_proxy = False

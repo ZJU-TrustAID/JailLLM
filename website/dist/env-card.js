@@ -1,5 +1,5 @@
 /* env-card.js —— 「模型与运行环境」内置卡片（各章通用模板）。
- * 规范与验收标准见仓库根 ENV_CARD.md；参考接入 = hallucination web_demo。
+ * 规范与验收标准见仓库根 ENV_CARD.md；参考接入 = HalluLLM web_demo。
  *
  * 继承 = 复制（无覆盖/同公共模型勾选框）：
  *   嵌入 hub（同源 iframe）时初始化把 hub.common.v1 的公共参数一次性填入输入框；
@@ -206,10 +206,10 @@
   function isLocked(role) { return needs[role] === false; }
 
   function fillDeviceOptions(select) {
-    select.appendChild(h("option", { value: "auto", text: "auto（自动 · 选空闲显存最大的卡）" }));
+    select.appendChild(h("option", { value: "auto", text: "auto (select the GPU with the most free memory)" }));
     select.appendChild(h("option", { value: "cpu", text: "cpu" }));
-    var gpus = cfg._gpus || [];
-    if (gpus.length) {
+    var gpus = cfg._gpus;
+    if (Array.isArray(gpus)) {
       gpus.forEach(function (gpu) {
         var free = (gpu.memory_free_mb / 1024).toFixed(1);
         var total = (gpu.memory_total_mb / 1024).toFixed(0);
@@ -344,7 +344,7 @@
     var entry = state.roles[spec.role].entry;
     var locked = isLocked(spec.role);
     if (entry.source === "local_path") {
-      var pathInput = h("input", { type: "text", value: entry.path || "", placeholder: "/data2/models/… 或 models/…", disabled: locked });
+      var pathInput = h("input", { type: "text", value: entry.path || "", placeholder: "…/models/<org>/<name>", disabled: locked });
       bindEntryInput(pathInput, function (v) { entry.path = v; });
       var field = pathInput;
       if (cfg._models && cfg._models.length && !locked) {
@@ -359,10 +359,10 @@
       container.appendChild(h("label", { class: "ec-field" },
         h("span", { text: "本地模型目录（绝对路径）" }), field));
     } else if (entry.source === "hf") {
+      var repoInput = bindEntryInput(h("input", { type: "text", value: entry.repo || "", placeholder: "org/model-name", disabled: locked }),
+        function (v) { entry.repo = v; });
       container.appendChild(h("label", { class: "ec-field" },
-        h("span", { text: "HuggingFace 仓库 ID" }),
-        bindEntryInput(h("input", { type: "text", value: entry.repo || "", placeholder: "org/model-name", disabled: locked }),
-          function (v) { entry.repo = v; })));
+        h("span", { text: "HuggingFace 仓库 ID" }), repoInput));
     } else {
       var row = h("div", { class: "ec-row" });
       [
@@ -375,6 +375,36 @@
           bindEntryInput(input, function (v) { entry.api[item[2]] = v; })));
       });
       container.appendChild(row);
+    }
+    if (entry.source === "local_path" || entry.source === "hf") {
+      var hint = h("p", { class: "ec-locked" });
+      container.appendChild(hint);
+      function show(snapshot) {
+        var en = document.documentElement.lang.toLowerCase().indexOf("en") === 0;
+        hint.textContent = snapshot && snapshot.local
+          ? (en ? "Using local model: " : "将直接使用本地模型：") + snapshot.path
+          : (en ? "Missing models are downloaded on the first live run to " : "本地没有模型时，首次真实运行会下载到 ") +
+            ((snapshot && snapshot.target) || "models/<org>/<name>") + (en ? "." : "。");
+      }
+      show(null);
+      if (repoInput) {
+        var timer, version = 0;
+        function lookup() {
+          var id = ++version, repo = repoInput.value.trim();
+          clearTimeout(timer);
+          show(null);
+          if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || repo.split("/").some(function (p) { return p === "." || p === ".."; })) return;
+          timer = setTimeout(function () {
+            if (!container.contains(repoInput)) return;
+            var query = "api/models/resolve?repo=" + encodeURIComponent(repo);
+            fetchFirstJson([query, "../../" + query], function (s) { return s && s.repo === repo && typeof s.local === "boolean"; })
+              .then(function (s) { if (version === id && container.contains(repoInput)) show(s); });
+          }, 220);
+        }
+        repoInput.addEventListener("input", lookup);
+        repoInput.addEventListener("change", lookup);
+        lookup();
+      }
     }
   }
 
@@ -466,6 +496,12 @@
         }
         if (!result.report.ok) allOk = false;
         (result.report.checks || []).forEach(function (check) {
+          if (check.id === "local_snapshot") {
+            var en = document.documentElement.lang.toLowerCase().indexOf("en") === 0;
+            check.name = en ? "Local snapshot" : "本地模型";
+            check.detail = (check.local ? (en ? "Found at " : "已下载到 ")
+              : (en ? "First live run downloads to " : "首次真实运行时下载到 ")) + check.detail;
+          }
           list.appendChild(h("li", { class: check.ok ? "ec-ok" : "ec-bad" },
             document.createTextNode((result.spec.title || result.spec.role) + " · " + check.name + (check.detail ? " — " + check.detail : ""))));
         });
@@ -602,11 +638,11 @@
         // 本地模型下拉与 GPU 列表：来自本章 / hub 接口；失败时保持静态兜底，无需重渲染
         return Promise.all([
           fetchFirstJson(["api/models/local", "../../api/models/local"], function (d) { return Array.isArray(d) && d.length > 0; }),
-          fetchFirstJson(["../../api/devices"], function (d) { return d && Array.isArray(d.gpus) && d.gpus.length > 0; }),
+          fetchFirstJson(["../../api/devices"], function (d) { return d && Array.isArray(d.gpus); }),
         ]).then(function (results) {
           var models = results[0] || [];
-          var devices = results[1] && results[1].gpus ? results[1].gpus : [];
-          if (devices.length) {
+          var devices = results[1] && results[1].gpus;
+          if (Array.isArray(devices)) {
             cfg._gpus = devices;
             renderEnvFields(els.envRow);
           }

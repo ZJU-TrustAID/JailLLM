@@ -279,6 +279,8 @@
   }
 
   async function init() {
+    // The Hub handles releases for embedded chapters; standalone installs use this button.
+    if (window.parent !== window) return;
     try {
       const data = await (await fetch(VERSION_API, { cache: "no-store" })).json();
       localVersion = String((data && data[VERSION_KEY]) || "");
