@@ -18,12 +18,15 @@ echo ">>> 目标环境：${ENV_NAME}（Python ${PYTHON_VERSION}）"
 if conda env list | awk '{print $1}' | grep -Fxq -- "${ENV_NAME}"; then
   echo ">>> 环境已存在，跳过创建，补装依赖"
 else
+  echo "[hub-stage] 3"
   conda create -n "${ENV_NAME}" "python=${PYTHON_VERSION}" -y
 fi
 
+echo "[hub-stage] 4"
 echo ">>> 安装 toolkit 及优化器、AutoDAN 和 Hub 依赖"
 conda run --no-capture-output -n "${ENV_NAME}" python -m pip install -e ".[${EXTRAS}]"
 
+echo "[hub-stage] 5"
 echo ">>> 准备 AutoDAN 的 WordNet 词库并自检（不下载模型、不分配显存）"
 conda run --no-capture-output -n "${ENV_NAME}" python - <<'PY'
 import sys

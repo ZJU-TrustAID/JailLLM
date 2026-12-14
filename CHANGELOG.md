@@ -9,6 +9,10 @@
 - 独立仓库更新链路补齐：新增仓库根 `versions.json`、`chapter.yaml`、`chapter.en.yaml` 与 `scripts/one_click_update.py`；`website/server.py` 固定在本仓库根目录定位更新脚本。
 - `website/dist/update.js` 的 CHANGELOG 与 Releases 链接指向本仓库；版本检查只走官网 `/api/toolkit/versions` 中转，官网不可达时提示检查失败，不再直连 GitHub/CDN 兜底。
 
+## [1.0.3] - 2026-12-14
+
+- 安装脚本向 Hub 报告创建 Conda 环境、安装依赖和验证依赖的进度。
+
 ## [1.0.2] - 2026-11-23
 
 ### Added
