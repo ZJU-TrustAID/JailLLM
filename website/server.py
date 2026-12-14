@@ -76,7 +76,7 @@ def _run_one_click_update(component, install_id):
     try:
         proc = subprocess.run(
             [sys.executable, str(UPDATE_SCRIPT), "--component", component, "--install-id", install_id],
-            cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, timeout=180,
+            cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, timeout=2100,
         )
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": "UPDATE_TIMEOUT", "message": "一键更新超时，请检查网络后重试"}
