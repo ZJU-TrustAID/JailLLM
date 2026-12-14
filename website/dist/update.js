@@ -153,8 +153,13 @@
   function renderPill() {
     const outOfDate = hasUpdate();
     pill.className = "tupd-pill" + (outOfDate ? " tupd-pill-update" : "");
-    pill.textContent = outOfDate ? `新版本 v${latest} · 查看` : `v${localVersion}`;
-    pill.title = outOfDate ? "点击查看更新日志" : "点击检查更新";
+    const en = updateEnglish();
+    pill.textContent = outOfDate
+      ? (en ? `New version v${latest} · View` : `新版本 v${latest} · 查看`)
+      : `v${localVersion}`;
+    pill.title = outOfDate
+      ? (en ? "View release notes" : "点击查看更新日志")
+      : (en ? "Check for updates" : "点击检查更新");
   }
 
   async function checkUpdate() {
@@ -279,8 +284,6 @@
   }
 
   async function init() {
-    // The Hub handles releases for embedded chapters; standalone installs use this button.
-    if (window.parent !== window) return;
     try {
       const data = await (await fetch(VERSION_API, { cache: "no-store" })).json();
       localVersion = String((data && data[VERSION_KEY]) || "");
