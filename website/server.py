@@ -40,7 +40,7 @@ OPTIMIZERS = {"gcg", "autodan", "cold_attack"}
 # 允许在网页参数区编辑模板的人工方法（其余方法模板固定）。
 TEMPLATE_EDITABLE = {"template", "role_play", "task_disguise", "rule_rewrite"}
 # 教学前端的独立版本号（与根 versions.json 的 jailbreak 键、CHANGELOG.md 同步）。
-WEBSITE_VERSION = "1.0.3"
+WEBSITE_VERSION = "1.0.4"
 
 PUBLIC_FILES = {"/": ("index.html", "text/html"),
                 "/index.html": ("index.html", "text/html"),
