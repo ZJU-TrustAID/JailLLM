@@ -33,7 +33,8 @@ def _resolve_device(device):
     try:
         import torch
         if not torch.cuda.is_available():
-            return "cpu"
+            mps = getattr(torch.backends, "mps", None)
+            return "mps" if mps and mps.is_available() else "cpu"
         count = torch.cuda.device_count()
         if count > 1:
             best, best_free = 0, -1

@@ -28,6 +28,7 @@ TOOLKIT = ROOT.parent
 REPO_ROOT = TOOLKIT
 UPDATE_SCRIPT = REPO_ROOT / "scripts" / "one_click_update.py"
 sys.path.insert(0, str(TOOLKIT / "src"))
+from device_inventory import inventory
 from textbook_toolkit import release_metadata
 from textbook_toolkit.model_paths import (
     local_models as list_snapshots, read_roots, repo_parts, snapshot_status,
@@ -113,31 +114,6 @@ def local_models(directories=None):
     return list(found.values())
 
 
-def local_devices():
-    """Serve the Hub's device list format without importing torch or allocating GPU memory."""
-    try:
-        result = subprocess.run(
-            ["nvidia-smi", "--query-gpu=index,name,memory.used,memory.total", "--format=csv,noheader,nounits"],
-            check=True, capture_output=True, text=True, timeout=5,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return []
-    cards = {}
-    for line in result.stdout.splitlines():
-        try:
-            index, name, used, total = (value.strip() for value in line.split(","))
-            used, total = int(used), int(total)
-            cards[int(index)] = dict(name=name, memory_used_mb=used, memory_total_mb=total,
-                                     memory_free_mb=max(0, total - used))
-        except ValueError:
-            continue
-    visible = os.environ.get("CUDA_VISIBLE_DEVICES")
-    if visible is None:
-        return [dict(index=i, **cards[i]) for i in sorted(cards)]
-    order = [int(i) for i in visible.split(",") if i.strip().isdecimal()]
-    return [dict(index=i, **cards[key]) for i, key in enumerate(order) if key in cards]
-
-
 def validate_entry(entry):
     """Environment-card model validation: lightweight checks without loading weights, compatible with hub /api/models/validate."""
     if not isinstance(entry, dict):
@@ -176,8 +152,8 @@ def validate_config(payload):
         result["model"] = model
     if payload.get("device") is not None:
         device = str(payload.get("device") or "").strip()
-        if not re.fullmatch(r"cpu|auto|cuda(:\d+)?", device):
-            raise ValueError("device must be cpu, auto, or cuda:N.")
+        if not re.fullmatch(r"cpu|auto|mps|cuda(:\d+)?", device):
+            raise ValueError("device must be cpu, auto, mps, or cuda:N.")
         result["device"] = device
     if payload.get("dtype") is not None:
         dtype = str(payload.get("dtype") or "").strip()
@@ -709,7 +685,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/devices":
             if self.server.upstream:
                 return self.forward_api(path)
-            return self.send_body(200, {"gpus": local_devices()})
+            return self.send_body(200, inventory())
         if path == "/api/env-card":
             # Environment-card role definitions (fallback in the page init; keep both in sync with chapter.yaml).
             return self.send_body(200, {"toolkit": "jailbreak", "roles": ENV_CARD_ROLES})
