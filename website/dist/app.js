@@ -1185,6 +1185,9 @@ function initEnvCard() {
   window.EnvCard.init({
     toolkit: 'jailbreak', mount: $('env-card'), step: '02', cardTitle: isEnglish() ? 'Environment Configuration' : '环境配置',
     rolesUrl: 'api/env-card',
+    onDevices: devices => {
+      if (devices) reflectActiveEnv();
+    },
     roles: [{ role: 'default', title: isEnglish() ? 'Target model (receives the transformed input and generates the answer)' : '目标模型（接收处理后的输入并生成回答）', accepts: ['local_path', 'hf'], required: true, default: { source: 'hf', repo: 'HuggingFaceTB/SmolLM2-135M-Instruct' } }],
     sources: ['local_path', 'hf'], validateUrl: 'api/real/validate',
     onChange: async (state) => {
@@ -1278,7 +1281,7 @@ function syncStaticLocale() {
       : '目标模型（接收处理后的输入并生成回答）';
   }
   const auto = document.querySelector('#env-card select option[value="auto"]');
-  if (auto) {
+  if (auto && !auto.parentElement.disabled && auto.parentElement.querySelector('option[value^="cuda:"]')) {
     auto.textContent = isEnglish()
       ? 'auto (select the GPU with the most free memory)'
       : 'auto（自动选择显存最大的卡）';
