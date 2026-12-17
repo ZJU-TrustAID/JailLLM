@@ -217,8 +217,8 @@
     select.appendChild(h("option", { value: "cpu", text: "cpu" }));
     if (info.mps) select.appendChild(h("option", { value: "mps", text: "mps (Apple MPS)" }));
     gpus.forEach(function (gpu) {
-      var free = (gpu.memory_free_mb / 1024).toFixed(1);
-      var total = (gpu.memory_total_mb / 1024).toFixed(0);
+      var free = gpu.memory_free_mb == null ? "—" : (gpu.memory_free_mb / 1024).toFixed(1);
+      var total = gpu.memory_total_mb == null ? "—" : (gpu.memory_total_mb / 1024).toFixed(1);
       select.appendChild(h("option", { value: "cuda:" + gpu.index, text: "cuda:" + gpu.index + " · " + gpu.name + "（空闲 " + free + " GB / " + total + " GB）" }));
     });
   }
