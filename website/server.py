@@ -66,13 +66,6 @@ ENV_CARD_ROLES = [
 ]
 
 
-def _loopback_origin_ok(origin):
-    if not origin or release_metadata.trusted_origin(origin):
-        return True
-    parsed = urlsplit(origin)
-    return parsed.scheme in ("http", "https") and parsed.hostname in ("127.0.0.1", "localhost")
-
-
 def _run_one_click_update(component, install_id):
     if not UPDATE_SCRIPT.is_file():
         return {"ok": False, "error": "UPDATER_MISSING", "message": "缺少 scripts/one_click_update.py"}
@@ -647,6 +640,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.server.trust_proxy:
             # 经 hub 同源反代访问：Host/Origin 属于 hub 端口，放宽校验（仅回环监听）。
             return True
+        local_ip, local_port = self.connection.getsockname()[:2]
+        authority = release_metadata.lan_authority(f"{local_ip}:{local_port}")
+        if authority and authority == release_metadata.lan_authority(self.headers.get("Host")):
+            return True
         return self.headers.get("Host", "") in {f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"}
 
     def do_HEAD(self):
@@ -729,6 +726,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         origin = self.headers.get("Origin")
         allowed = {f"http://127.0.0.1:{self.server.server_port}", f"http://localhost:{self.server.server_port}"}
+        lan = release_metadata.lan_authority(self.headers.get("Host"))
+        if lan:
+            allowed.add(f"http://{lan}")
         if not self.valid_host() or (origin and not self.server.trust_proxy and origin not in allowed and not release_metadata.trusted_origin(origin)):
             return self.send_body(403, {"error": "Send requests from the local experiment page."})
         path = urlsplit(self.path).path
@@ -749,7 +749,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/update":
                 if self.headers.get("X-TrustLLM-Update", "") != "1":
                     return self.send_body(403, {"error": "请从工具包页面发起更新。"})
-                if not _loopback_origin_ok(origin or ""):
+                if not release_metadata.update_origin_ok(self.headers.get("Origin"), self.headers.get("Host")):
                     return self.send_body(403, {"error": "不接受跨站更新请求。"})
                 install_id = str(payload.get("install_id") if isinstance(payload, dict) else "")
                 result = _run_one_click_update("jailbreak", install_id)
