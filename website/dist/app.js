@@ -759,7 +759,7 @@ let liveIterations = [], pendingQuery = '', pendingMethod = null;
 let targetTouched = false, seedTouched = false, templateTouched = false;
 let idleSynced = false, idleSupported = false, unloadTimer = null, unloadAt = null;
 let selectedConversationId = null;
-let envMounted = false, editingModel = false, localCatalog = [], lastHydratedModel = null, activeModelRef = '';
+let envMounted = false, editingModel = false, localCatalog = [], lastHydratedModel = null, activeModelRef = '', activeDevice = '', activeDtype = '';
 const modelLeaf = value => String(value || '').replace(/\/+$/, '').split('/').pop();
 const entryValue = entry => entry?.source === 'hf' ? entry.repo : entry?.path;
 
@@ -1190,7 +1190,13 @@ function initEnvCard() {
     onChange: async (state) => {
       if (!envCardTouched || mode !== 'live' || !connected || demoOnly) return;
       const main = state.models.default;
-      const body = { device: state.env.device, dtype: state.env.dtype, seed: Number(state.env.seed) || 0, idle_unload_minutes: idleMinutes() };
+      const selects = document.querySelectorAll('#env-card .ec-row select');
+      const body = {
+        device: selects[0]?.value || state.env.device,
+        dtype: selects[1]?.value || state.env.dtype,
+        seed: Number(state.env.seed) || 0,
+        idle_unload_minutes: idleMinutes(),
+      };
       if (editingModel && !entryValue(main)?.trim()) return;
       if (editingModel) body.model = entryValue(main).trim();
       await request('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -1204,27 +1210,43 @@ function initEnvCard() {
     envMounted = true; reflectActiveModel(); syncStaticLocale(); if (idleSupported) attachIdleField();
   }).catch(() => { envCardReady = false; });
 }
-// The running service, not the shared Hub's suggested default, owns the model selection.
-// Hydrate the role entry and repaint the fields without dispatching a change/config POST.
+// The running service, not the shared Hub's suggested default, owns the initial model and device selection.
+// Hydrate the role entry and env selects without dispatching a change/config POST.
+function reflectActiveEnv() {
+  if (!envMounted || !connected || demoOnly || envCardTouched) return;
+  const selects = document.querySelectorAll('#env-card .ec-row select');
+  if (selects[0] && activeDevice && [...selects[0].options].some(opt => opt.value === activeDevice)) {
+    selects[0].value = activeDevice;
+  }
+  if (selects[1] && activeDtype && [...selects[1].options].some(opt => opt.value === activeDtype)) {
+    selects[1].value = activeDtype;
+  }
+}
 function reflectActiveModel() {
+  reflectActiveEnv();
   const ref = activeModelRef || modelName;
   if (!envMounted || !connected || demoOnly || editingModel || !ref || ref === lastHydratedModel) return;
   const entry = window.EnvCard.state().models.default;
   lastHydratedModel = ref;
-  if (entryValue(entry) === ref || (entry?.source === 'hf' && (
-      (!activeModelRef && modelLeaf(entry.repo) === modelName) ||
-      localCatalog.some(item => item.path === ref && (item.name === entry.repo || item.name === modelLeaf(entry.repo)))))) return;
-  const matches = localCatalog.filter(item => item.path === ref || (!activeModelRef && modelLeaf(item.path) === modelName));
-  if (activeModelRef && !ref.startsWith('/') && /^[\w.-]+\/[\w.-]+$/.test(ref)) {
+  const isHfRepo = Boolean(activeModelRef && !ref.startsWith('/') && /^[\w.-]+\/[\w.-]+$/.test(ref));
+  if (isHfRepo) {
+    if (entry?.source === 'hf' && entry.repo === ref) return;
     delete entry.path;
     Object.assign(entry, {source: 'hf', repo: ref});
-  } else if (matches.length === 1 || (activeModelRef && ref.startsWith('/'))) {
-    delete entry.repo;
-    Object.assign(entry, {source: 'local_path', path: matches.length === 1 ? matches[0].path : ref});
-  } else if (entryValue(entry) !== modelName) {
-    // A display alias is not necessarily a valid path or repository. Do not validate a guess.
-    delete entry.repo;
-    Object.assign(entry, {source: 'local_path', path: ''});
+  } else {
+    const matches = localCatalog.filter(item => item.path === ref || (!activeModelRef && modelLeaf(item.path) === modelName));
+    if (matches.length === 1 || (activeModelRef && ref.startsWith('/'))) {
+      const targetPath = matches.length === 1 ? matches[0].path : ref;
+      if (entry?.source === 'local_path' && entry.path === targetPath) return;
+      delete entry.repo;
+      Object.assign(entry, {source: 'local_path', path: targetPath});
+    } else if (entry?.source === 'hf' && !activeModelRef && modelLeaf(entry.repo) === modelName) {
+      return;
+    } else if (entryValue(entry) !== modelName) {
+      // A display alias is not necessarily a valid path or repository. Do not validate a guess.
+      delete entry.repo;
+      Object.assign(entry, {source: 'local_path', path: ''});
+    }
   }
   window.EnvCard.setModelNeeds({});
 }
@@ -1338,6 +1360,8 @@ async function checkHealth() {
     modelReady = Boolean(health.ready) && !demoOnly; modelIdle = health.status === 'idle' && !demoOnly;
     modelName = health.model;
     activeModelRef = health.model_ref || '';
+    activeDevice = health.device || '';
+    activeDtype = health.dtype || '';
     reflectActiveModel();
     syncStaticLocale();
     idleSupported = Object.prototype.hasOwnProperty.call(health, 'idle_unload_minutes');

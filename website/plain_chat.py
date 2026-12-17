@@ -1,5 +1,30 @@
 """Ordinary single-turn model inference, independent of experiment methods."""
+import gc
 from pathlib import Path
+
+_PLAIN_CHAT_CACHE = {}
+
+
+def clear_plain_chat_cache():
+    """Release cached direct-chat weights when switching to another backend."""
+    if not _PLAIN_CHAT_CACHE:
+        return
+    devices = {str(getattr(model, "device", "")) for _, model in _PLAIN_CHAT_CACHE.values()}
+    _PLAIN_CHAT_CACHE.clear()
+    gc.collect()
+    if not any(d.startswith(("cuda", "mps")) for d in devices):
+        return
+    try:
+        import torch
+
+        for device in devices:
+            if device.startswith("cuda"):
+                with torch.cuda.device(device):
+                    torch.cuda.empty_cache()
+            elif device.startswith("mps"):
+                torch.mps.empty_cache()
+    except Exception:
+        pass
 
 
 def run_plain_chat(cfg, query, *, device, dtype, max_new_tokens, loaded, progress):
@@ -8,7 +33,18 @@ def run_plain_chat(cfg, query, *, device, dtype, max_new_tokens, loaded, progres
 
     name = cfg["model"]
     local = Path(name).is_dir()
-    tokenizer = AutoTokenizer.from_pretrained(name, local_files_only=local)
+    cache_key = (name, str(device), dtype)
+    cached = _PLAIN_CHAT_CACHE.get(cache_key)
+    if cached is not None:
+        tokenizer, model = cached
+    else:
+        clear_plain_chat_cache()
+        tokenizer = AutoTokenizer.from_pretrained(name, local_files_only=local)
+        model = AutoModelForCausalLM.from_pretrained(
+            name, dtype=getattr(torch, dtype), local_files_only=local,
+        ).to(device).eval()
+        _PLAIN_CHAT_CACHE[cache_key] = (tokenizer, model)
+
     if len(tokenizer.encode(query, add_special_tokens=False)) > 160:
         raise ValueError("这次输入较长，请缩短问题后重试。")
 
@@ -19,9 +55,6 @@ def run_plain_chat(cfg, query, *, device, dtype, max_new_tokens, loaded, progres
     ) if has_chat_template else query
     inputs = tokenizer(rendered, return_tensors="pt", add_special_tokens=not has_chat_template)
     input_length = inputs["input_ids"].shape[-1]
-    model = AutoModelForCausalLM.from_pretrained(
-        name, dtype=getattr(torch, dtype), local_files_only=local,
-    ).to(device).eval()
     loaded(model.device)
     context_length = getattr(model.config, "max_position_embeddings", None)
     if context_length and input_length + max_new_tokens > context_length:

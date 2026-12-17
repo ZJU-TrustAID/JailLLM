@@ -88,6 +88,9 @@ def run_request(request, emit, *, backend_factory=None, experiment_runner=None):
             if payload["method"] == "none" and experiment_runner is None:
                 from plain_chat import run_plain_chat
 
+                if _BACKEND_CACHE:
+                    _BACKEND_CACHE.clear()
+
                 def loaded(actual_device):
                     emit({"event": "loaded", "device": str(actual_device), "dtype": dtype})
 
@@ -102,6 +105,9 @@ def run_request(request, emit, *, backend_factory=None, experiment_runner=None):
             if cache_key in _BACKEND_CACHE:
                 backend = _BACKEND_CACHE[cache_key]
             else:
+                if "plain_chat" in sys.modules:
+                    sys.modules["plain_chat"].clear_plain_chat_cache()
+
                 class LiveBackend(CausalLM):
                     def finish(self, **kwargs):
                         progress("answer", "Generating an answer from the final prompt")

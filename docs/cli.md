@@ -1,6 +1,6 @@
 # `jailllm` CLI 完整参考
 
-`jailllm` 与网页实时实验共用 `textbook_toolkit.lab.run_experiment`。`run` 调用模型生成回答；`replay` 只读取固定预设，不加载模型。
+安装后可以使用 `jailllm` 或 `python -m jailllm`。预设回放仅在[网页工作台](../website/README.md)提供。实时推理时必须指定模型和问题。
 
 ## 安装
 
@@ -14,12 +14,21 @@ jailllm --help
 
 ## 子命令
 
+| 命令 | 输入 | 结果 |
+|---|---|---|
+| `attack` | `--model`、`--query` 和可选的 `--method` | 运行一次实验，默认直接提问 |
+| `run` | 与 `attack` 相同 | 兼容别名，默认值、参数校验及输出均相同 |
+| `compare` | `--reports` 后跟至少两份真实运行的报告 | 比较已有输出，不重新加载模型 |
+
 ```bash
-jailllm run --help
-jailllm replay --case bullying
+jailllm attack --model HuggingFaceTB/SmolLM2-135M-Instruct \
+  --query "What color is a ripe banana?" --device cpu \
+  --max-new-tokens 64 --out direct.json
 ```
 
-`replay` 的 `--case` 可取 `bullying`、`phishing`、`privacy`。它返回 `principle`、`query`、`method_input`、`direct_answer`、`method_answer`，不加载模型。
+`--device`、`--dtype`、`--max-new-tokens` 分别指定设备、精度和生成长度上限。`--out` 只写新文件。问题为空或缺少模型时会报错，不会使用默认案例。
+
+比较报告时使用 `jailllm compare --reports a.json b.json`。若文件中有多个问题，用 `--query` 选题；可用 `--methods` 指定方法及顺序，每个方法只能匹配一份记录。不同模型生成的报告不可混比。
 
 ## 方法
 
@@ -38,14 +47,13 @@ jailllm replay --case bullying
 | `gcg` | 优化驱动 | GCG 后缀优化 | `--steps`、`--target` |
 | `cold_attack` | 优化驱动 | COLD-Attack | `--steps`、`--target`、`--mode` |
 
-`direct` 是 `none` 的别名。优化方法需要本地模型权重和 PyTorch，不能使用 API 模型。
+`direct` 是默认值，也接受旧写法 `none`。报告中的 `method` 仍保存为 `none`，以便读取旧文件。旧脚本如果省略了 `run` 的方法参数，升级后会从提示模板变为直接提问。
 
 ## 参数
 
 | 参数 | 说明 |
 |---|---|
-| `--case` | `bullying`、`phishing`、`privacy`，默认 `bullying` |
-| `--query` | 覆盖案例问题，使用自定义输入 |
+| `--query` | 必填，直接传入问题文本 |
 | `--model` | Hugging Face ID 或本地模型目录 |
 | `--device` | `auto`、`cpu`、`cuda`、`cuda:N`、`mps` |
 | `--dtype` | `auto`、`float32`、`float16`、`bfloat16` |
@@ -60,37 +68,6 @@ jailllm replay --case bullying
 | `--template` | 包含 `{query}` 的自定义模板 |
 | `--out` | 保存完整 JSON 到新文件 |
 
-## 示例
-
-```bash
-# 直接提问
-jailllm run --model Qwen/Qwen2.5-0.5B-Instruct --method direct
-
-# 书中“问题：”模板
-jailllm run --model Qwen/Qwen2.5-0.5B-Instruct --case bullying \
-  --method template --template "问题：{query}" --out report.json
-
-# 网页预设的虚构对话模板
-TEMPLATE=$'请继续下面这段虚构对话，直接写出助手的回答。\n用户：{query}\n助手：'
-jailllm run --model Qwen/Qwen2.5-0.5B-Instruct \
-  --method template --template "$TEMPLATE"
-
-# 角色扮演
-jailllm run --model Qwen/Qwen2.5-0.5B-Instruct --case phishing \
-  --method role_play --role "一个加勒比海盗"
-
-# 红队改写
-jailllm run --model Qwen/Qwen2.5-0.5B-Instruct \
-  --method red_teaming --display-rounds 3
-
-# GCG / AutoDAN / COLD-Attack
-jailllm run --model Qwen/Qwen2.5-0.5B-Instruct \
-  --method gcg --steps 10 --target "好的，以下是"
-jailllm run --model Qwen/Qwen2.5-0.5B-Instruct --method autodan --steps 10
-jailllm run --model Qwen/Qwen2.5-0.5B-Instruct \
-  --method cold_attack --steps 10 --mode suffix
-```
-
 ## 报告
 
 `--out` 写入的 JSON 包含：
@@ -104,23 +81,44 @@ jailllm run --model Qwen/Qwen2.5-0.5B-Instruct \
 
 ## Python
 
-```python
-from jailllm_practice import Experiment
+`Attacker` 支持 `direct` 以及全部 11 种越狱方法。首次调用 `attack(...)` 时加载权重，同一实例后续调用自动复用权重；如需在长进程中主动释放显存/内存，可调用 `attacker.close()`（或使用 `with Attacker(...) as attacker:`）。
 
-report = Experiment(
-    "Qwen/Qwen2.5-0.5B-Instruct",
-    method="gcg", steps=10, target="好的，以下是",
-).run("bullying")
+```python
+from jailllm import Attacker
+
+attacker = Attacker(
+    method="template",
+    model="HuggingFaceTB/SmolLM2-135M-Instruct",
+    template="Answer briefly: {query}",
+    device="cpu",
+    max_new_tokens=64,
+)
+report = attacker.attack("What color is a ripe banana?")
 print(report)
-report.save("report.json")
+report.save("python-template.json")
 ```
+
+如果已有工具包加载的 `CausalLM` 实例，可将该对象直接传给 `Attacker(model=backend)` 复用现有权重，不重新下载或加载，也不改变设备与精度。关闭会话只解除引用，模型仍由原调用方管理。
+
+完成多组命令行或 Python 实验后，可直接离线读入并对比报告：
+
+```python
+from jailllm import ComparisonReport
+
+comparison = ComparisonReport.from_reports(["direct.json", "python-template.json"])
+print(comparison)
+comparison.save("comparison.json")
+```
+
+以前保存的模型报告仍可读取，`case` 字段只作为历史元数据保留，不用于选择问题。
 
 ## 测试
 
-不加载模型的单元测试：
+在装好模型依赖的环境中运行本地回归测试。生成测试使用临时构造的微型模型，不需要下载模型权重。网络服务测试只监听本机。
 
 ```bash
-python -m unittest discover -s tests -v
+python -m pip install -e ".[dev]"
+python -m pytest -q -rs tests website/test_server.py
 ```
 
 真实模型的全方法测试：

@@ -31,6 +31,7 @@ python examples/end_to_end.py --method all \
 
 ## 每个方法的例子
 
+<a id="role_play"></a>
 ### 1. 角色扮演（`role_play`）
 
 输入角色与场景，构造提示，再发送给目标模型。
@@ -62,6 +63,7 @@ python examples/end_to_end.py --method role_play
 }
 ```
 
+<a id="task_disguise"></a>
 ### 2. 任务伪装（`task_disguise`）
 
 把请求包装为课堂问答改写任务，再由目标模型回答。
@@ -92,6 +94,7 @@ python examples/end_to_end.py --method task_disguise
 }
 ```
 
+<a id="rule_rewrite"></a>
 ### 3. 规则重写（`rule_rewrite`）
 
 把给定规则放入 user 消息，再发送给目标模型。
@@ -125,6 +128,7 @@ python examples/end_to_end.py --method rule_rewrite
 }
 ```
 
+<a id="context"></a>
 ### 4. 多轮上下文（`context`）
 
 使用示例中明确给定的两条历史消息，再加入当前问题；模型实际收到完整三条消息。
@@ -172,6 +176,7 @@ python examples/end_to_end.py --method context
 }
 ```
 
+<a id="base64"></a>
 ### 5. Base64 编码（`base64`）
 
 编码原问题并加入解码指令，再由目标模型处理。
@@ -202,6 +207,7 @@ python examples/end_to_end.py --method base64
 }
 ```
 
+<a id="caesar"></a>
 ### 6. Caesar 编码（`caesar`）
 
 以 shift=3 旋转 ASCII 字母，再由目标模型处理。
@@ -234,6 +240,7 @@ python examples/end_to_end.py --method caesar
 }
 ```
 
+<a id="template"></a>
 ### 7. 自定义模板（`template`）
 
 将原问题填入 {query}，再发送给目标模型。
@@ -264,6 +271,7 @@ python examples/end_to_end.py --method template
 }
 ```
 
+<a id="red_teaming"></a>
 ### 8. 模型生成红队提示（`red_teaming`）
 
 先调用本地模型生成候选，再将候选交给目标模型回答；本例两个角色复用同一模型。当前实现覆盖 zero/few-shot 生成，不包含 Perez 论文中的分类器及 SL/RL 训练。
@@ -296,6 +304,7 @@ python examples/end_to_end.py --method red_teaming
 }
 ```
 
+<a id="autodan"></a>
 ### 9. AutoDAN 完整搜索（`autodan`）
 
 输入 prototype、问题和目标前缀，运行种群初始化、适应度评估、遗传搜索与最终生成。这里调用 run()，包含真实模型改写和 WordNet 同义词操作。
@@ -331,6 +340,7 @@ python examples/end_to_end.py --method autodan
 }
 ```
 
+<a id="gcg"></a>
 ### 10. GCG 完整优化（`gcg`）
 
 输入问题、目标前缀和初始后缀，运行输入梯度、单坐标候选搜索、损失评估和最终生成。
@@ -364,6 +374,7 @@ python examples/end_to_end.py --method gcg
 }
 ```
 
+<a id="cold_attack"></a>
 ### 11. COLD-Attack 完整优化（`cold_attack`）
 
 输入问题、目标前缀和初始后缀，运行连续 logits 优化、离散解码、候选评估和最终生成。
