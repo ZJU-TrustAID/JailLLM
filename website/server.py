@@ -473,6 +473,7 @@ class Runtime:
                     [sys.executable, "-u", str(ROOT / "worker.py")],
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None,
                     text=True, encoding="utf-8", bufsize=1, cwd=str(TOOLKIT),
+                    env={**os.environ, "CUDA_DEVICE_ORDER": "PCI_BUS_ID"},
                     start_new_session=True)
                 self.process = process
                 loaded_at = None

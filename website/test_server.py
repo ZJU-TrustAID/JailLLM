@@ -11,25 +11,14 @@ import server
 
 
 class DemoHTTPTests(unittest.TestCase):
-    @patch("device_inventory.shutil.which", return_value=None)
-    def test_standalone_device_list(self, _which):
-        from unittest.mock import Mock
+    @patch.dict("os.environ", {"CUDA_VISIBLE_DEVICES": "0"})
+    @patch("device_inventory.subprocess.run")
+    def test_standalone_device_list(self, run):
+        run.return_value.stdout = "00000000:16:00.0, GPU-a, A100, 79920, 80000"
+        gpu, = server.inventory()["gpus"]
+        self.assertEqual((gpu["index"], gpu["name"], gpu["memory_free_mb"]), (0, "A100", 79920))
 
-        torch = Mock()
-        torch.backends.mps.is_available.return_value = False
-        torch.cuda.is_available.return_value = False
-        self.assertEqual(device_inventory.detect(torch), {"gpus": [], "mps": False})
-        torch.backends.mps.is_available.return_value = True
-        self.assertTrue(device_inventory.detect(torch)["mps"])
-        torch.backends.mps.is_available.return_value = False
-        torch.cuda.is_available.return_value = True
-        torch.cuda.device_count.return_value = 2
-        torch.cuda.get_device_name.side_effect = ["A100", "L40"]
-        torch.cuda.mem_get_info.side_effect = [(79920 << 20, 80000 << 20), (45044 << 20, 46068 << 20)]
-        gpus = device_inventory.detect(torch)["gpus"]
-        self.assertEqual([(g["index"], g["name"], g["memory_free_mb"]) for g in gpus],
-                         [(0, "A100", 79920), (1, "L40", 45044)])
-
+    @patch.dict("os.environ", {"CUDA_VISIBLE_DEVICES": "0"})
     @patch("device_inventory.subprocess.run", side_effect=FileNotFoundError)
     def test_probe_failure(self, _run):
         self.assertEqual(server.inventory(), {"gpus": [], "mps": False, "warning": "probe_failed"})
