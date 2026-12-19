@@ -14,10 +14,14 @@ CARDS = "00000000:38:00.0, GPU-b123, L40, 0, 1024\n00000000:16:00.0, GPU-a123, A
     ("", []), ("-1", []), ("0,-1,1", ["A100"]),
 ])
 def test_visible_order(monkeypatch, mask, names):
+    monkeypatch.setattr("sys.platform", "linux")
     monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
     if mask is not None:
         monkeypatch.setenv("CUDA_VISIBLE_DEVICES", mask)
-    with patch("subprocess.run") as run:
+    # Isolate PCI/mask ordering from the separate PyTorch runtime check.
+    with patch("subprocess.run") as run, patch.dict(
+        inventory.__globals__, _torch_inventory=lambda cards: {"gpus": cards, "mps": False}
+    ):
         run.return_value.stdout = CARDS
         result = inventory()
     if names:
@@ -30,6 +34,7 @@ def test_visible_order(monkeypatch, mask, names):
 
 
 def test_timeout(monkeypatch):
+    monkeypatch.setattr("sys.platform", "linux")
     monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
     with patch("subprocess.run", side_effect=subprocess.TimeoutExpired("nvidia-smi", 5)):
         assert inventory() == {"gpus": [], "mps": False, "warning": "probe_failed"}

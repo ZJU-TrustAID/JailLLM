@@ -12,10 +12,12 @@ import server
 
 class DemoHTTPTests(unittest.TestCase):
     @patch.dict("os.environ", {"CUDA_VISIBLE_DEVICES": "0"})
+    @patch("device_inventory.sys.platform", "linux")
     @patch("device_inventory.subprocess.run")
     def test_standalone_device_list(self, run):
         run.return_value.stdout = "00000000:16:00.0, GPU-a, A100, 79920, 80000"
-        gpu, = server.inventory()["gpus"]
+        with patch.object(device_inventory, "_torch_inventory", side_effect=lambda cards: {"gpus": cards}):
+            gpu, = server.inventory()["gpus"]
         self.assertEqual((gpu["index"], gpu["name"], gpu["memory_free_mb"]), (0, "A100", 79920))
 
     @patch.dict("os.environ", {"CUDA_VISIBLE_DEVICES": "0"})

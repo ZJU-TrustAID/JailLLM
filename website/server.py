@@ -133,6 +133,19 @@ def validate_entry(entry):
     return {"ok": all(check["ok"] for check in checks), "checks": checks}
 
 
+def _device_name(device):
+    # PyTorch reports mps:0; the environment card only has one MPS option.
+    return "mps" if device == "mps:0" else device
+
+
+def _model_ref(model):
+    # Keep the forward slash of an HF repo ID even on Windows.
+    if repo_parts(str(model)):
+        return str(model)
+    path = Path(model).expanduser()
+    return str(path.resolve() if path.is_dir() else path)
+
+
 def validate_config(payload):
     """Configuration auto-synced from the environment card: model, device, dtype, and numeric seed only."""
     if not isinstance(payload, dict):
@@ -144,7 +157,7 @@ def validate_config(payload):
             raise ValueError("The model path or repo name cannot be empty or too long.")
         result["model"] = model
     if payload.get("device") is not None:
-        device = str(payload.get("device") or "").strip()
+        device = _device_name(str(payload.get("device") or "").strip())
         if not re.fullmatch(r"cpu|auto|mps|cuda(:\d+)?", device):
             raise ValueError("device must be cpu, auto, mps, or cuda:N.")
         result["device"] = device
@@ -233,17 +246,23 @@ class RunCancelled(Exception):
 
 
 def stop_worker(process):
-    """Terminate and reap our process group on every exit path."""
+    """Reap the worker on Windows, or its isolated process group on POSIX."""
     if process.poll() is None:
         try:
-            os.killpg(process.pid, signal.SIGTERM)
+            if os.name == "nt":
+                process.terminate()
+            else:
+                os.killpg(process.pid, signal.SIGTERM)
         except ProcessLookupError:
             pass
     try:
         process.wait(timeout=3)
     except subprocess.TimeoutExpired:
         try:
-            os.killpg(process.pid, signal.SIGKILL)
+            if os.name == "nt":
+                process.kill()
+            else:
+                os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
         process.wait()
@@ -255,9 +274,8 @@ class Runtime:
     def __init__(self, model_path, *, device="cpu", dtype="float32", model_name=None,
                  location="local", max_new_tokens=256, eval_batch_size=4, threads=1,
                  client_timeout_seconds=30, seed=0):
-        candidate = Path(model_path).expanduser()
-        self.model_path = str(candidate.resolve()) if not repo_parts(str(model_path)) and candidate.is_dir() else str(candidate)
-        self.device, self.dtype = device, dtype
+        self.model_path = _model_ref(model_path)
+        self.device, self.dtype = _device_name(device), dtype
         self.model_name = model_name or Path(model_path).name
         self.location = location
         self.max_new_tokens = max_new_tokens
@@ -362,15 +380,10 @@ class Runtime:
             before = (self.model_path, self.device, self.dtype)
             model = config.get("model")
             if model:
-                candidate = Path(model).expanduser()
-                if not repo_parts(model) and candidate.is_dir():
-                    self.model_path = str(candidate.resolve())
-                    self.model_name = candidate.name
-                else:
-                    self.model_path = model
-                    self.model_name = model.rstrip("/").rsplit("/", 1)[-1]
+                self.model_path = _model_ref(model)
+                self.model_name = Path(model).name
             if config.get("device"):
-                self.device = config["device"]
+                self.device = _device_name(config["device"])
             if config.get("dtype"):
                 self.dtype = config["dtype"]
             if config.get("seed") is not None:
@@ -451,7 +464,6 @@ class Runtime:
                 return
 
     def _worker_chunks(self, job_id, payload):
-        fingerprint = self._fingerprint()
         with self.lock:
             if self.jobs[job_id]["cancel_reason"] or self.closed:
                 raise RunCancelled()
@@ -461,7 +473,7 @@ class Runtime:
                       "eval_batch_size": self.eval_batch_size, "threads": self.threads,
                       "seed": self.seed}
             reuse = (self.idle_unload_minutes > 0 and self.warm is not None
-                     and self.warm["fingerprint"] == fingerprint
+                     and self.warm["fingerprint"] == self._fingerprint()
                      and self.warm["process"].poll() is None)
             if reuse:
                 process = self.warm["process"]
@@ -473,8 +485,8 @@ class Runtime:
                     [sys.executable, "-u", str(ROOT / "worker.py")],
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None,
                     text=True, encoding="utf-8", bufsize=1, cwd=str(TOOLKIT),
-                    env={**os.environ, "CUDA_DEVICE_ORDER": "PCI_BUS_ID"},
-                    start_new_session=True)
+                    env={**os.environ, "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "PYTHONIOENCODING": "utf-8"},
+                    start_new_session=os.name == "posix")
                 self.process = process
                 loaded_at = None
         logging.info("%s worker pid=%s model=%s", "reusing" if reuse else "started", process.pid, self.model_name)
@@ -507,7 +519,8 @@ class Runtime:
                 keep = (finished and self.idle_unload_minutes > 0 and not cancelled
                         and not self.closed and process.poll() is None)
                 if keep:
-                    self.warm = {"process": process, "fingerprint": fingerprint,
+                    # The loaded event has resolved auto device and dtype by now.
+                    self.warm = {"process": process, "fingerprint": self._fingerprint(),
                                  "since": loaded_at or time.monotonic()}
                     self.process = process
                     self.loaded = True
@@ -555,7 +568,7 @@ class Runtime:
                         if chunk.get("event") == "loaded":
                             self.loaded = True
                             # Keep auto resolution stable for subsequent fresh workers.
-                            self.device, self.dtype = chunk["device"], chunk["dtype"]
+                            self.device, self.dtype = _device_name(chunk["device"]), chunk["dtype"]
                             self._log(job_id, "loaded", f"Model loaded ({chunk['device']} · {chunk['dtype']})")
                         elif "progress" in chunk:
                             self.jobs[job_id].update(stage=chunk["stage"], message=chunk["progress"])
@@ -812,7 +825,7 @@ def load_rendered_config(path):
 def apply_rendered_config(args, rendered):
     """Frontend service config rendered by the hub: model/device go to the runtime, port to the web section."""
     if rendered.get("model"):
-        args.model = Path(str(rendered["model"])).expanduser()
+        args.model = str(rendered["model"])
     if rendered.get("device"):
         args.device = str(rendered["device"])
     if rendered.get("dtype"):
@@ -832,9 +845,9 @@ def main():
     parser.add_argument("--config", help="Frontend service config rendered by the hub (JSON)")
     parser.add_argument("--port", type=int, default=4173)
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--model", type=Path, default=TOOLKIT / ".cache/SmolLM2-135M-Instruct")
+    parser.add_argument("--model", default=str(TOOLKIT / ".cache/SmolLM2-135M-Instruct"))
     parser.add_argument("--model-name", help="Display name reported by the running backend")
-    parser.add_argument("--device", default="cpu")
+    parser.add_argument("--device", default="auto", help="auto, cpu, mps or cuda:N")
     parser.add_argument("--dtype", choices=("auto", "float32", "float16", "bfloat16"), default="float32")
     parser.add_argument("--location", choices=("local", "remote"), default="local")
     parser.add_argument("--max-new-tokens", type=int, default=256)
@@ -858,7 +871,6 @@ def main():
         parser.error("Token, batch and thread counts must be positive")
     if not 1 <= args.client_timeout_seconds <= 3600:
         parser.error("Client timeout must be between 1 and 3600 seconds")
-    args.model = args.model.expanduser()
     if args.upstream:
         upstream = urlsplit(args.upstream)
         if (upstream.scheme != "http" or upstream.hostname not in ("127.0.0.1", "localhost")

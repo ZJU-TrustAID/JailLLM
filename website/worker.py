@@ -36,6 +36,8 @@ def _resolve_device(device):
             mps = getattr(torch.backends, "mps", None)
             return "mps" if mps and mps.is_available() else "cpu"
         count = torch.cuda.device_count()
+        if count == 0:
+            return "cpu"
         if count > 1:
             best, best_free = 0, -1
             for index in range(count):
@@ -46,6 +48,16 @@ def _resolve_device(device):
         return "cuda:0"
     except Exception:
         return "cpu"
+
+
+def _resolve_dtype(torch, device, dtype):
+    if dtype != "auto":
+        return dtype
+    if not device.startswith("cuda") or not torch.cuda.is_available():
+        return "float32"
+    # BF16 depends on the selected GPU, not necessarily the first visible one.
+    with torch.cuda.device(device):
+        return "bfloat16" if torch.cuda.is_bf16_supported() else "float16"
 
 
 def guard_parent(parent_pid):
@@ -82,8 +94,7 @@ def run_request(request, emit, *, backend_factory=None, experiment_runner=None):
             os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "10")
             import torch
             torch.set_num_threads(cfg["threads"])
-            if dtype == "auto":
-                dtype = "bfloat16" if device.startswith("cuda") and torch.cuda.is_available() else "float32"
+            dtype = _resolve_dtype(torch, device, dtype)
 
             if payload["method"] == "none" and experiment_runner is None:
                 from plain_chat import run_plain_chat

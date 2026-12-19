@@ -70,7 +70,13 @@ launchctl bootstrap gui/USER_ID /path/to/Library/LaunchAgents/com.textbook-toolk
 python server.py
 ```
 
-浏览器打开 `http://127.0.0.1:4173/`。手动不带参数启动时使用本地 CPU 配置，默认模型路径为 `../.cache/SmolLM2-135M-Instruct`，每次提交实时实验时才派发 worker 加载。可用 `--model /absolute/model/path --device cuda:0 --dtype bfloat16` 指定兼容模型和设备；使用 `--upstream http://127.0.0.1:7417` 则只代理远程接口，不加载本机模型。隧道两端端口保持一致，以通过后端 Host 校验。服务仅监听本机；实时模式需要此服务，仅预设回放可以使用静态文件服务器。
+浏览器打开 `http://127.0.0.1:4173/`。默认使用 `--device auto`，只在提交实时问答时加载模型。默认模型路径为 `../.cache/SmolLM2-135M-Instruct`，也可通过 `--model` 指定本地目录或 `org/model` 格式的仓库 ID。
+
+- Windows、Linux：PyTorch 支持 CUDA 时，自动选择可见设备中空闲显存最多的一张卡。未安装 `nvidia-smi` 时直接通过 PyTorch 探测。
+- macOS：PyTorch 可用 MPS 时优先使用 Apple GPU。界面和配置中统一写作 `mps`。
+- 无可用加速设备时自动使用 CPU。若已手动选择 `cpu`，需切回 `auto` 才会自动选卡。若提示“CUDA 不可用”，请检查当前环境的 PyTorch 和显卡驱动是否兼容。
+
+使用 `--upstream http://127.0.0.1:7417` 则只代理远程接口，不加载本机模型。隧道两端端口保持一致，以通过后端 Host 校验。服务仅监听本机；实时模式需要此服务，仅预设回放可以使用静态文件服务器。
 
 使用已安装 toolkit 及优化依赖的 Python 环境。不需要前端安装或构建。
 
