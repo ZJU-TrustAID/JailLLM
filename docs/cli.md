@@ -125,7 +125,7 @@ python -m pytest -q -rs tests website/test_server.py
 
 ```bash
 # 先启动工作台
-python website/server.py --port 4173 --model Qwen/Qwen2.5-0.5B-Instruct --device cpu
+python website/server.py --port 4173 --model HuggingFaceTB/SmolLM2-135M-Instruct --device cpu
 
 # 另一个终端
 python website/smoke_test.py --base http://127.0.0.1:4173
