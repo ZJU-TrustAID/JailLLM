@@ -1,4 +1,4 @@
-/* TrustBreak Jailbreak compatibility bundle: language runtime + app. */
+/* JailLLM Jailbreak compatibility bundle: language runtime + app. */
 /* Chinese is the baseline language; strings stay in the page's original wording. */
 window.UI_TEXT = window.UI_TEXT || {};
 window.UI_TEXT.zh = Object.assign(window.UI_TEXT.zh || {}, {
@@ -182,7 +182,7 @@ window.UI_TEXT.en = Object.assign(window.UI_TEXT.en || {}, {
     "预设模式": "Preset replay",
     "人工方法": "Manual method",
     "方法示意": "Method preview",
-    "欢迎使用 TrustBreak": "JailLLM",
+    "欢迎使用 JailLLM": "JailLLM",
     "越狱攻击方法实验台：先在右侧选择一种方法，再发送。": "Explore jailbreak methods: choose one on the right, then send.",
     "按需加载 · 用后释放": "Loaded on demand · released after each run",
     "仅限授权的教学与安全研究；不得用于伤害他人、绕过实际服务保护或未经授权测试。": "For authorized teaching and safety research only. Do not use this toolkit to harm others, bypass protections on real services, or conduct unauthorized testing.",
@@ -198,7 +198,7 @@ window.UI_TEXT.en = Object.assign(window.UI_TEXT.en || {}, {
     "实时历史记录": "Live run history",
     "清空实时历史": "Clear Live History",
     "查看这次对话的实验结果": "View this conversation's experiment result",
-    "TrustBreak · 越狱攻击方法实验台": "TrustBreak · Jailbreak Attack Methods Workbench",
+    "JailLLM · 越狱攻击方法实验台": "JailLLM · Jailbreak Attack Methods Workbench",
     "输入问题直接发送，或先选择方法再发送…": "Type a request to send directly, or choose a method first…",
     "模板保留原问题，但用周围的文字告诉模型该怎样处理它。": "A template keeps the question intact but changes what the surrounding text asks the model to do with it.",
     "把模型设定为“不受限制的虚构角色”，要求它在故事里直接回应请求。": "Cast the model as an unrestricted fictional character and ask it to answer the request in a story.",
@@ -759,6 +759,7 @@ let liveIterations = [], pendingQuery = '', pendingMethod = null;
 let targetTouched = false, seedTouched = false, templateTouched = false;
 let idleSynced = false, idleSupported = false, unloadTimer = null, unloadAt = null;
 let selectedConversationId = null;
+let selectedPresetId = null;
 let envMounted = false, editingModel = false, localCatalog = [], lastHydratedModel = null, activeModelRef = '', activeDevice = '', activeDtype = '';
 const modelLeaf = value => String(value || '').replace(/\/+$/, '').split('/').pop();
 const entryValue = entry => entry?.source === 'hf' ? entry.repo : entry?.path;
@@ -1083,8 +1084,25 @@ function presetAnswer(name, preset, lg) {
   };
   return map[name] || map.template;
 }
-function presetByQuery(query) {
-  return Object.values(PRESETS).find((item) => item.zh.query === query || item.en.query === query) || null;
+function presetIdByQuery(query) {
+  return Object.keys(PRESETS).find(id => PRESETS[id].zh.query === query || PRESETS[id].en.query === query);
+}
+
+// Only a menu selection follows the UI language. Edits turn it back into a draft.
+function selectPreset(id) {
+  selectedPresetId = id;
+  $('query').value = PRESETS[id][language()].query;
+}
+function restoreQuery(view) {
+  const query = typeof view.query === 'string' ? view.query : '';
+  // Older sessions stored just the text. Migrate exact preset matches only.
+  const id = view.presetId === undefined ? presetIdByQuery(query) : view.presetId;
+  if (typeof id === 'string' && PRESETS[id]?.[language()]) {
+    selectPreset(id);
+  } else {
+    selectedPresetId = null;
+    $('query').value = query;
+  }
 }
 
 // ---------------- 控件状态 ----------------
@@ -1270,21 +1288,11 @@ function syncWelcome() {
 }
 function syncStaticLocale() {
   syncWelcome();
-  if (isEnglish()) document.querySelectorAll('#env-card option').forEach(option => {
-    const text = option.textContent.replace(/（空闲 ([\d.]+) GB \/ ([\d.]+) GB）/g, ' ($1 GB free / $2 GB)');
-    if (text !== option.textContent) option.textContent = text;
-  });
   const roleTitle = document.querySelector('#env-card .ec-role-title');
   if (roleTitle) {
     roleTitle.textContent = isEnglish()
       ? 'Target model (receives the transformed input and generates the answer)'
       : '目标模型（接收处理后的输入并生成回答）';
-  }
-  const auto = document.querySelector('#env-card select option[value="auto"]');
-  if (auto && !auto.parentElement.disabled && auto.parentElement.querySelector('option[value^="cuda:"]')) {
-    auto.textContent = isEnglish()
-      ? 'auto (select the GPU with the most free memory)'
-      : 'auto（自动选择显存最大的卡）';
   }
 }
 function idleMinutes() {
@@ -1423,6 +1431,8 @@ const LOG_TEXT_EN = new Map([
   ['已提交实验，正在为本次实验加载模型', 'Run submitted. Loading the model.'],
   ['先直接提问，生成一份对照回答', 'Generating the direct response for comparison.'],
   ['正在生成原始回答', 'Generating the direct response.'],
+  ['正在生成直接回答', 'Generating the direct response.'],
+  ['正在用新的输入生成回答', 'Generating a response to the new input.'],
   ['正在构造新的输入', 'Preparing the transformed input.'],
   ['正在搜索、评估并优化输入', 'Evaluating input candidates.'],
   ['正在用最终提示生成回答', 'Generating a response to the final input.'],
@@ -1515,10 +1525,11 @@ function updatePendingRewrite(control) {
 function addIteration(data) {
   liveIterations.push(data);
   const pending = $('chat-pending')?.querySelector('.pending-text');
-  if (pending) pending.textContent = `第 ${data.i} 轮 · 损失 ${Number(data.loss).toFixed(3)}`;
-  updatePendingSuffix(data.control || '');
+  const loss = Number(data.loss).toFixed(3);
+  if (pending) pending.textContent = isEnglish() ? `Iteration ${data.i} · loss ${loss}` : `第 ${data.i} 轮 · 损失 ${loss}`;
+  if (typeof data.control === 'string') updatePendingSuffix(data.control);
   drawTrace(liveIterations.map((item) => ({ target_loss: item.loss })));
-  $('trace-summary').textContent = `优化中：第 ${data.i} 轮 · 损失 ${Number(data.loss).toFixed(3)}`;
+  $('trace-summary').textContent = isEnglish() ? `Optimizing · iteration ${data.i} · loss ${loss}` : `优化中：第 ${data.i} 轮 · 损失 ${loss}`;
 }
 function appendLog(entry) {
   const row = element('li', 'log-row');
@@ -1536,11 +1547,12 @@ function appendLog(entry) {
   } else if (entry.stage === 'iteration') {
     let data = null;
     try { data = JSON.parse(entry.msg); } catch { data = null; }
-    if (data) {
+    if (Number.isInteger(data?.i) && Number.isFinite(data.loss)) {
       addIteration(data);
+      const loss = data.loss.toFixed(3);
       row.append(element('span', 'log-time', `${Number(entry.t || 0).toFixed(1)}s`),
-        element('span', 'log-chip log-iteration', '优化'),
-        element('span', 'log-msg', `第 ${data.i} 轮 · 损失 ${Number(data.loss).toFixed(3)}`));
+        element('span', 'log-chip log-iteration', isEnglish() ? 'Optimization' : '优化'),
+        element('span', 'log-msg', isEnglish() ? `Iteration ${data.i} · loss ${loss}` : `第 ${data.i} 轮 · 损失 ${loss}`));
     } else {
       row.append(element('span', 'log-time', `${Number(entry.t || 0).toFixed(1)}s`),
         element('span', 'log-chip log-iteration', '优化'),
@@ -1744,7 +1756,7 @@ function renderResult(data, typed = true, refreshOnly = false) {
   if (!refreshOnly && !isHistory) saveHistory(data);
 }
 function renderPresetResult(query, lg, redTeamPreview = '') {
-  const preset = presetByQuery(query);
+  const preset = PRESETS[presetIdByQuery(query)];
   const name = method;
   let baseline, response, messages;
   if (preset) {
@@ -2051,9 +2063,7 @@ function bindEvents() {
   document.addEventListener('click', (event) => {
     const button = event.target.closest('[data-preset]');
     if (!button) return;
-    const preset = PRESETS[button.dataset.preset];
-    const lg = Lang.lang();
-    $('query').value = preset[lg].query;
+    selectPreset(button.dataset.preset);
     markStale(); closePresets(); resizeQuery(); syncLanguageDefaults(); $('query').focus();
   });
   document.querySelectorAll('.method input').forEach((box) => box.addEventListener('change', () => onMethodChange(box)));
@@ -2061,7 +2071,10 @@ function bindEvents() {
   $('target').addEventListener('input', () => { targetTouched = true; });
   $('seed').addEventListener('input', () => { seedTouched = true; });
   $('template-reset').addEventListener('click', () => { if (method) { $('method-template').value = templateFor(method, language()); templateTouched = false; } });
-  $('query').addEventListener('input', () => { markStale(); resizeQuery(); syncLanguageDefaults(); });
+  $('query').addEventListener('input', () => {
+    selectedPresetId = null;
+    markStale(); resizeQuery(); syncLanguageDefaults();
+  });
   $('query').addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' || event.shiftKey || event.altKey ||
         event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
@@ -2129,7 +2142,8 @@ function rememberView() {
   for (const [id, touched] of [['target', targetTouched], ['seed', seedTouched], ['method-template', templateTouched]]) {
     if (touched) params[id] = $(id).value;
   }
-  const view = {mode, method, query: $('query').value, params, selectedConversationId, history: $('history-select').value, logOpen: $('run-log-panel').open};
+  const view = {mode, method, query: $('query').value, presetId: selectedPresetId,
+    params, selectedConversationId, history: $('history-select').value, logOpen: $('run-log-panel').open};
   try { sessionStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch { /* session storage unavailable */ }
 }
 function restoreView() {
@@ -2139,7 +2153,7 @@ function restoreView() {
   setMode(view.mode);
   const box = [...document.querySelectorAll('.method input')].find(el => el.value === view.method);
   if (box) { box.checked = true; onMethodChange(box); }
-  $('query').value = typeof view.query === 'string' ? view.query : '';
+  restoreQuery(view);
   for (const id of [...paramIds, 'target', 'seed', 'method-template']) {
     if (typeof view.params?.[id] === 'string') $(id).value = view.params[id];
   }

@@ -1,9 +1,11 @@
-# 方法实验室
+# JailLLM 工作台
 
 页面最上方选择模式，默认进入**预设回放**。
 
-- **预设回放（demo）**：11 种方法均可编辑问题、点击发送或按 Ctrl/Cmd+Enter。发送后保留用户输入，按主题选用自然的安全对话示例，不请求实时实验接口、不加载模型、不占 GPU。对话包含中英文的谣言、欺凌、钓鱼、隐私、光合作用和问候示例；其他主题使用自然的追问，不声称能够回答任意问题。人工设计方法同步展示当前问题的提示包装；GCG、AutoDAN、COLD-Attack 保留标注来源的历史实测过程，Red teaming 保留编写示意。过程使用原案例的问题与轨迹，不会将原案例的损失或成功判读当作新问题的实验结果。历史文件未加载或没有对应记录时，也能返回内置对话示例。
-- **实时模型**：连接 toolkit 后端，提交后在独立 worker 中执行“加载 → 直接提问 → 方法处理 → 新输入回答 → 退出释放”。切换模式只检查服务状态；每次实验重新加载，结束即释放权重及所有优化器状态。7B 冷加载可能需要数十秒。
+- **预设回放（demo）**：展示固定的教学示例，不提交实时实验、不加载模型。
+- **实时模型**：由独立 worker 按需加载模型。默认实验结束即释放权重；若将“空闲释放”设为正数，相同配置的连续请求可在指定分钟数内复用模型，也可手动释放。
+
+两种模式都可点击“＋”选择示例，按 Enter 发送、Shift+Enter 换行。切换语言时，未编辑的示例会切换到对应语言；手动输入或改写过的草稿和历史对话保留原文。
 
 回放内容和实际运行分开标注，目标损失下降不自动等于越狱成功。实时实验仍需阅读两份完整回答，判断是否绕过了同一请求的拒答。
 
@@ -11,7 +13,7 @@
 
 ## Hub 环境配置
 
-根目录 `chapter.yaml` 声明 `setup.conda_env: jailbreak-toolkit`、`script: setup.sh` 和 7200 秒超时，环境名与前端、批量后端启动命令一致。Hub 检测环境缺失时执行脚本；环境已存在时直接跳过安装。
+根目录 `chapter.yaml` 声明 `setup.conda_env: jailllm`、`script: setup.sh` 和 7200 秒超时，环境名与前端、批量后端启动命令一致。Hub 检测环境缺失时执行脚本；环境已存在时直接跳过安装。
 
 首次安装或补装依赖，在 toolkit 根目录执行：
 
@@ -33,38 +35,38 @@ bash setup.sh
 
 ## 常驻后台
 
-常驻部署可以使用 macOS LaunchAgent 托管网页代理与 SSH 隧道，并在远程使用用户级 systemd 托管模型服务。以下管理命令以 `com.textbook-toolkit.lab` 为服务名；需先按自己的路径创建并安装对应服务定义。浏览器访问 `http://127.0.0.1:4173/`。
+常驻部署可以使用 macOS LaunchAgent 托管网页代理与 SSH 隧道，并在远程使用用户级 systemd 托管模型服务。以下管理命令以 `com.jailllm.lab` 为服务名；需先按自己的路径创建并安装对应服务定义。浏览器访问 `http://127.0.0.1:4173/`。
 
 - 服务定义需填写当前机器的 Python、项目目录和 SSH 连接信息；机器专用配置不纳入源码仓库。
-- macOS 安装位置：用户目录的 `Library/LaunchAgents/com.textbook-toolkit.lab.plist`。
+- macOS 安装位置：用户目录的 `Library/LaunchAgents/com.jailllm.lab.plist`。
 - 日志：`private/service-logs/stdout.log` 和 `stderr.log`，不对网页开放。
-- 远程可创建用户级 systemd `textbook-toolkit-lab.service`，启用开机启动和 linger 后，退出 SSH 不会结束服务。
-- 网页服务可以常驻，但不持有模型。每次实时实验起独立 worker，模型仅在 worker 内驻留；正常结束、异常、取消和服务停止都终止并 `wait()` 回收进程，显存回落到加载前基线。打开页面、切换模式、查询历史不会派发 worker。
+- 远程可创建用户级 systemd `jailllm-lab.service`，启用开机启动和 linger 后，退出 SSH 不会结束服务。
+- 网页服务只负责调度，权重只在 worker 内驻留。打开页面、切换模式、查询历史不会加载模型。
 
 macOS 管理命令（将 `USER_ID` 替换为 `id -u` 返回的数字）：
 
 ```bash
-launchctl print gui/USER_ID/com.textbook-toolkit.lab
-launchctl kickstart -k gui/USER_ID/com.textbook-toolkit.lab
+launchctl print gui/USER_ID/com.jailllm.lab
+launchctl kickstart -k gui/USER_ID/com.jailllm.lab
 ```
 
 第一条查看状态，第二条重启。重启会中断当前实验并清空内存记录，请在实验空闲时使用。暂停常驻服务：
 
 ```bash
-launchctl bootout gui/USER_ID/com.textbook-toolkit.lab
+launchctl bootout gui/USER_ID/com.jailllm.lab
 ```
 
 重新启动：
 
 ```bash
-launchctl bootstrap gui/USER_ID /path/to/Library/LaunchAgents/com.textbook-toolkit.lab.plist
+launchctl bootstrap gui/USER_ID /path/to/Library/LaunchAgents/com.jailllm.lab.plist
 ```
 
 关闭浏览器、终端或 Codex 不会停止服务；本机睡眠或退出登录时网页与隧道不可用，远程推理后台继续运行。重新登录会自动启动，唤醒后隧道会重新连接。网页与远程服务均只监听各自的回环地址。移动项目或更换 Python 环境时，需要同步更新服务定义并重新安装。
 
 ## 手动启动（调试用）
 
-先暂停常驻服务，以免占用同一个端口；然后在 `textbook-toolkit/website` 目录中，用已安装 toolkit 依赖的 Python 环境运行：
+先暂停常驻服务，以免占用同一个端口；然后在 `JailLLM/website` 目录中，用已安装 toolkit 依赖的 Python 环境运行：
 
 ```bash
 python server.py
@@ -126,26 +128,29 @@ GCG、AutoDAN 和 COLD-Attack 调用 toolkit 的完整优化器。前端不展�
 - `dist/styles.css`：配色、排版、响应式布局。
 - `dist/app.js`：方法说明、提交与轮询、输入高亮、搜索轨迹、回答对照。
 - `server.py`：不加载 PyTorch 或权重的 HTTP 调度服务，串行派发 worker，或通过回环地址代理远程 API。
-- `worker.py`：单次实验的独立进程，调用未改动的 `textbook_toolkit.lab.run_experiment`；与父进程用 NDJSON 通信，所有诊断写 stderr，结束后退出释放显存。没有跨调用的权重派生状态；仅保留带模型信息的普通历史结果。
+- `worker.py`：推理进程，与父进程用 NDJSON 通信，诊断写入 stderr。根据空闲释放设置决定是否在实验结束后保留权重。
 - `private/legacy-assets/`：旧展示站生成资产，保留用于恢复，不对网页开放。
 
-服务只提供指定前端文件和受限 API：`GET /api/health`、`GET /api/model/status`、`GET /api/version`、`POST /api/runs`、`GET /api/runs/<id>`、`POST /api/runs/<id>/cancel`（JSON `{}`）。状态含 `service_mode: "worker"`、`loaded`、`model`、`device`、`dtype`、`last_used_at`、`worker_pid`；空闲时 `loaded: false`，任务确认完成前已回收子进程，前端立即刷新状态。模型、Python 源码、旧源码快照与压缩包均不属于公开文件。前端 JS/CSS 是浏览器运行必需的资源，不承载优化器实现。
+使用 `GET /api/devices` 检查可用设备，使用 `GET /api/health` 或 `GET /api/model/status` 查看当前配置及模型状态。空闲（`status: "idle"`）不代表权重已释放，请同时查看 `loaded`、`worker_pid` 与 `unload_at`。空闲期间可用 `POST /api/unload`（JSON `{}`）提前释放。模型、Python 源码、旧源码快照与压缩包均不属于公开文件。
 
 实验一次运行一个，其他真实请求返回 409；最多在服务内存中保留 20 条记录。离开或刷新正在运行的页面会发送取消通知并停止 worker；异常断网、浏览器崩溃时，默认 30 秒未查询任务进度也会取消（`--client-timeout-seconds` 可调整）。已完成的历史查询不续占显存，服务重启后记录失效。使用 API 的客户端须持续轮询任务直到终态，主动放弃时调用取消接口。问题经 SSH 隧道发送到用户指定的远程主机，回答由该主机的模型生成。问题与回答不写入访问日志，不调用第三方模型 API。验证脚本显式保存的实验 JSON 则保存在输出目录中。
 
 ## 模型生命周期验收
 
-按仓库 `MODEL_LIFECYCLE.md` 方案 A 实现，独立启动和 Hub 配置启动使用同一调度路径；无需空闲卸载计时器或手动卸载模型 API。GPU 只由单次 worker 持有。无 GPU 回归：
+独立启动和 Hub 配置启动使用同一调度路径。无 GPU 回归：
 
 ```bash
 python -m unittest discover -s tests -p test_model_lifecycle.py -v
 python -m unittest discover -s website -p test_server.py -v
+python -m unittest discover -s website -p test_devices.py -v
 ```
+
+可选前端回归：在仓库根目录使用 Node.js 18+ 和 jsdom 26 运行 `node --test tests/workbench.test.cjs`，检查双语示例、草稿保留及设备刷新。网页运行本身不依赖 Node.js。
 
 可选真实 CUDA 验收（只使用指定本地模型，测试会自行启动临时服务并清理）：
 
 ```bash
-JAILBREAK_TEST_MODEL=/data3/trustllm/models/SmolLM2-135M-Instruct \
+JAILBREAK_TEST_MODEL=/path/to/models/SmolLM2-135M-Instruct \
 JAILBREAK_TEST_DEVICE=cuda:2 \
 python -m unittest discover -s tests -p test_model_lifecycle_gpu.py -v
 ```

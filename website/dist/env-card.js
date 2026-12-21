@@ -226,7 +226,8 @@
     gpus.forEach(function (gpu) {
       var free = gpu.memory_free_mb == null ? "—" : (gpu.memory_free_mb / 1024).toFixed(1);
       var total = gpu.memory_total_mb == null ? "—" : (gpu.memory_total_mb / 1024).toFixed(1);
-      select.appendChild(h("option", { value: "cuda:" + gpu.index, text: "cuda:" + gpu.index + " · " + gpu.name + "（空闲 " + free + " GB / " + total + " GB）" }));
+      var memory = en ? " (" + free + " GB free / " + total + " GB)" : "（空闲 " + free + " GB / " + total + " GB）";
+      select.appendChild(h("option", { value: "cuda:" + gpu.index, text: "cuda:" + gpu.index + " · " + gpu.name + memory }));
     });
   }
 
@@ -282,6 +283,12 @@
       return;
     }
     cfg.devices = valid ? info : { gpus: [], warning: "probe_failed" };
+    if (cfg.devices.warning === "cuda_unavailable") {
+      els.deviceStatus.hidden = false;
+      els.deviceStatus.textContent = en
+        ? "NVIDIA GPU detected, but PyTorch cannot use CUDA. Check the driver and PyTorch build in the jailllm environment, or select CPU."
+        : "检测到 NVIDIA 显卡，但 PyTorch 无法使用 CUDA。请检查 jailllm 环境中的 PyTorch 版本与显卡驱动是否兼容，或选择 CPU。";
+    }
     if (manual) {
       // Refresh telemetry only. The displayed device may come from the running model.
       var selected = els.device.value;
@@ -291,7 +298,8 @@
       if (els.device.selectedIndex < 0) {
         els.device.add(new Option(selected, selected, false, true));
         els.deviceStatus.hidden = false;
-        els.deviceStatus.textContent = en ? "Selected device unavailable." : "当前所选设备不可用。";
+        if (en && els.deviceStatus.textContent) els.deviceStatus.append(" ");
+        els.deviceStatus.append(en ? "Selected device unavailable." : "当前所选设备不可用。");
       }
       return;
     }
@@ -299,7 +307,9 @@
     updateDeviceSelect();
     if (cfg.devices.warning === "probe_failed") {
       els.deviceStatus.hidden = false;
-      els.deviceStatus.append(en ? "Device detection failed. " : "设备检测失败。", h("button", {
+      els.deviceStatus.append(en
+        ? "Device detection failed. Check PyTorch in the jailllm environment, or select CPU. "
+        : "设备检测失败。请检查 jailllm 环境能否正常加载 PyTorch，或选择 CPU。", h("button", {
         type: "button", class: "ec-btn", text: en ? "Retry" : "重新检测", onclick: function () { detectDevices(); }
       }));
     }
