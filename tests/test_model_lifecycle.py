@@ -247,6 +247,28 @@ time.sleep(60)
                 except ProcessLookupError:
                     pass
 
+    def test_worker_metrics_are_numeric_and_scoped_to_one_request(self):
+        from textbook_toolkit.metrics import report_metric
+
+        chunks = []
+        cfg = {"device": "cpu", "dtype": "float32", "model_name": "fixture",
+               "max_new_tokens": 4, "location": "local", "eval_batch_size": 2}
+
+        def run(*args, **kwargs):
+            report_metric(0, 3.0)
+            report_metric(1, 2.5)
+            report_metric(2, float("nan"))
+            report_metric(3, 1.0)
+            raise RuntimeError("fixture")
+
+        with self.assertRaisesRegex(RuntimeError, "fixture"):
+            worker.run_request({"model_cfg": cfg, "payload": {}}, chunks.append,
+                               backend_factory=lambda *_: SimpleNamespace(device="cpu"),
+                               experiment_runner=run)
+        report_metric(4, 0.5)
+        self.assertEqual([json.loads(c["progress"]) for c in chunks if c.get("stage") == "iteration"],
+                         [{"i": 1, "loss": 2.5}, {"i": 3, "loss": 1.0}])
+
     def test_worker_injection_preserves_shared_experiment_and_progress(self):
         chunks, out, err = [], io.StringIO(), io.StringIO()
         cfg = {"model": "test", "device": "cpu", "dtype": "float32", "threads": 1,

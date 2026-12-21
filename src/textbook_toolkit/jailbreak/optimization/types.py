@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 
+from ...metrics import report_metric
 from ..types import Prompt, require_text
 
 
@@ -51,6 +52,10 @@ class TraceStep:
     control: str
     terms: dict[str, float]
     candidates: int = 1
+
+    def __post_init__(self) -> None:
+        # Forward only measurements already recorded in the final trace.
+        report_metric(self.iteration, self.target_loss)
 
 
 @dataclass(frozen=True)

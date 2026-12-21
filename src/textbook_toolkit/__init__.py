@@ -1,3 +1,3 @@
-"""教材配套工具包；各章节通过独立子包提供自己的输入和输出接口。"""
+"""JailLLM implementation and compatibility imports for earlier textbook examples."""
 
-__version__ = "0.2.0"
+__version__ = "1.0.4"

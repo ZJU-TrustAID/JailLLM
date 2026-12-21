@@ -9,8 +9,8 @@
 在 toolkit 目录执行：
 
 ```bash
-cd /path/to/Jailbreak-tookit
-conda activate textbook-toolkit
+cd /path/to/JailLLM
+conda activate jailllm
 python -m pip install -e '.[optimization,evolution]'
 python -m nltk.downloader wordnet
 

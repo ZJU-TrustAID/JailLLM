@@ -7,4 +7,4 @@ dependencies:
   - setuptools>=64
   - wheel
   - pip:
-      - -e .[optimization,evolution,dev]
+      - -e .[optimization,evolution,hub,dev]

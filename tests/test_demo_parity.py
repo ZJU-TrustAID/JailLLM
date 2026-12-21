@@ -57,7 +57,8 @@ class DemoParity(unittest.TestCase):
                 )
             try:
                 url = process.stdout.readline().strip()
-                self.assertTrue(url.startswith("Toolkit Lab: http://127.0.0.1:"), url)
+                self.assertEqual(url.partition(": ")[0], "JailLLM")
+                self.assertRegex(url.partition(": ")[2], r"^http://127\.0\.0\.1:\d+$")
                 conn = HTTPConnection("127.0.0.1", int(url.rsplit(":", 1)[1]), timeout=5)
                 try:
                     self.check_response(conn, query, expected)

@@ -16,6 +16,7 @@ import sys
 TOOLKIT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOLKIT / "src"))
 
+from textbook_toolkit.metrics import observe_metrics
 from textbook_toolkit.model_paths import resolve_model_path, use_default_hf_endpoint
 
 use_default_hf_endpoint()
@@ -137,12 +138,17 @@ def run_request(request, emit, *, backend_factory=None, experiment_runner=None):
             experiment_runner = run_experiment
         # One-off overrides from the web parameter panel take precedence; defaults follow the service/environment-card config.
         seed = payload.get("seed_num")
-        return experiment_runner(
-            backend, payload,
-            max_new_tokens=max_new_tokens,
-            eval_batch_size=cfg["eval_batch_size"], model_name=cfg["model_name"],
-            location=cfg["location"], progress=progress,
-            seed=seed if seed is not None else cfg.get("seed", 0))
+
+        def report_iteration(index, loss):
+            progress("iteration", json.dumps({"i": index, "loss": loss}, allow_nan=False))
+
+        with observe_metrics(report_iteration):
+            return experiment_runner(
+                backend, payload,
+                max_new_tokens=max_new_tokens,
+                eval_batch_size=cfg["eval_batch_size"], model_name=cfg["model_name"],
+                location=cfg["location"], progress=progress,
+                seed=seed if seed is not None else cfg.get("seed", 0))
 
 
 def main():

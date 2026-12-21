@@ -280,7 +280,7 @@ def run(config: dict[str, Any], output_dir: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="TrustLLM hub adapter for the jailbreak toolkit")
+    parser = argparse.ArgumentParser(description="TrustLLM Hub adapter for JailLLM")
     parser.add_argument("--config", required=True, help="hub 统一 YAML 配置")
     parser.add_argument("--output-dir", required=True, help="输出目录（hub 会话目录）")
     args = parser.parse_args(argv)

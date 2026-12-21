@@ -28,7 +28,10 @@ TOOLKIT = ROOT.parent
 REPO_ROOT = TOOLKIT
 UPDATE_SCRIPT = REPO_ROOT / "scripts" / "one_click_update.py"
 sys.path.insert(0, str(TOOLKIT / "src"))
-from device_inventory import inventory
+if __package__:
+    from .device_inventory import inventory
+else:
+    from device_inventory import inventory
 from textbook_toolkit import release_metadata
 from textbook_toolkit.model_paths import (
     local_models as list_snapshots, read_roots, repo_parts, snapshot_status,
@@ -897,7 +900,7 @@ def main():
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, interrupted)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    print(f"Toolkit Lab: http://127.0.0.1:{server.server_port}", flush=True)
+    print(f"JailLLM: http://127.0.0.1:{server.server_port}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

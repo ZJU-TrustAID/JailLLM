@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 022
 
-ENV_NAME="${HUB_CONDA_ENV:-jailbreak-toolkit}"
+ENV_NAME="${HUB_CONDA_ENV:-jailllm}"
 PYTHON_VERSION="${HUB_PYTHON_VERSION:-3.11}"
 EXTRAS="${HUB_EXTRAS:-optimization,evolution,hub}"
 

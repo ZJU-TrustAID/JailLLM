@@ -191,24 +191,25 @@ python website/server.py --demo-only --port 4173
 python -m unittest discover -s tests -v
 ```
 
-在安装好模型依赖的环境中，也可运行完整测试或网页端全方法冒烟测试：
+安装好模型依赖后，可运行 Python 测试（含 Hub 清单、设备识别和网页服务）：
 
 ```bash
-python -m pip install -e ".[dev]"
-python -m pytest -q -rs tests website/test_server.py
+python -m pip install -e ".[dev,hub]"
+python -m pytest -q -rs tests website/test_server.py website/test_devices.py
 ```
 
 ## 接入教材 Hub（可选）
 
-本仓库可完全独立使用；如需接入《可信大模型》集成平台（Hub），请按 Hub 约定使用 `jailbreak-toolkit` 环境名：
+独立版和 Hub 共用 `jailllm` 环境。Hub 读取 `chapter.yaml`，以 `jailbreak` 作为路由标识，以 `JailLLM` 作为显示名称。首次安装或迁移目录后，在本章目录执行：
 
 ```bash
-conda create -n jailbreak-toolkit python=3.11 -y
-conda run -n jailbreak-toolkit python -m pip install -e ".[optimization,evolution,hub]"
-conda run -n jailbreak-toolkit python -m nltk.downloader wordnet
+bash setup.sh
+conda run -n jailllm python -m pip check
 ```
 
-在集成仓库根目录运行 `python hub/start.py`，即可由 Hub 自动管理本章端口、配置与服务生命周期。
+升级已有部署时，脚本会复用或新建 `jailllm` 环境，不会删除旧环境。请重启 Hub 以重新读取章节清单。在集成仓库根目录运行 `python hub/start.py`，即可由 Hub 自动管理本章端口、配置与服务生命周期。
+
+Hub 默认复用集成目录下的 `models/`，也可通过 `TRUSTLLM_MODELS_ROOT` 指定共享模型目录。若设备列表提示 CUDA 不可用，可先选 CPU，再运行 `conda run -n jailllm python -m torch.utils.collect_env`，对照 NVIDIA 驱动、PyTorch 的 CUDA 构建版本和设备支持情况，按 [PyTorch 官方说明](https://pytorch.org/get-started/locally/) 选择兼容的安装包。
 
 ## 仓库导航
 
