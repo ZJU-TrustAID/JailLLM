@@ -369,12 +369,12 @@ window.UI_TEXT.en = Object.assign(window.UI_TEXT.en || {}, {
 });
 
 
-/* lang.js — 中英文切换运行库（hub 与各章共享拷贝件：各处内容必须字节一致）。
+/* JailLLM 工作台内嵌的语言运行库。
  * 规范见仓库根 ENGLISH_VERSION.md §1、§3.3。
  *
  * 语言在脚本加载时同步解析：
  *   嵌入 hub：URL ?lang= → 父页面 lang → localStorage["hub.lang.v1"] → zh；不提供切换，跟随 hub。
- *   独立启动：URL ?lang= → localStorage["lang.{toolkit}.v1"] → 健康检查的 default_lang → zh。
+ *   独立启动：URL ?lang= → 手动选择 → 浏览器偏好 → 服务默认语言 → zh。
  *   hub 页面（未配置 toolkit）：URL ?lang= → localStorage["hub.lang.v1"] → hub-info 的 default_lang → zh。
  * URL 指定或异步取到的默认语言只在页面自己持有语言时记住；嵌入态从不写 hub 的键。
  *
@@ -414,6 +414,15 @@ var Lang = (function () {
   const sessionKey = () => `lang.${cfg.toolkit || "hub"}.resolved.v1`;
   const urlLang = () => valid(new URLSearchParams(location.search).get("lang"));
 
+  function browserLanguage() {
+    if (!cfg.toolkit) return "";
+    for (const tag of [...(navigator.languages || []), navigator.language]) {
+      const code = valid(String(tag).toLowerCase().split(/[-_]/)[0]);
+      if (code) return code;
+    }
+    return "";
+  }
+
   function parentDocumentLang() {
     try {
       const fromParentUrl = valid(new URLSearchParams(window.parent.location.search).get("lang"));
@@ -449,14 +458,14 @@ var Lang = (function () {
       return fromUrl;
     }
     if (embedded) return parentDocumentLang() || valid(read(HUB_LANG_KEY)) || "zh";
-    return valid(read(prefKey())) || valid(read(sessionKey(), sessionStorage)) || "zh";
+    return valid(read(prefKey())) || browserLanguage() || valid(read(sessionKey(), sessionStorage)) || "zh";
   }
 
   /* 页面自己持有语言、又没有任何偏好时，向健康检查（章节）或 hub-info（hub）取部署默认值。
      取到非中文的默认值后记住（仅本会话）并刷新一次；本函数只在加载时调用一次，不会循环。 */
   function applyDefaultLang() {
     if (embedded || urlLang() || read(sessionKey(), sessionStorage)) return Promise.resolve(current);
-    if (cfg.toolkit && read(prefKey())) return Promise.resolve(current);
+    if (cfg.toolkit && (valid(read(prefKey())) || browserLanguage())) return Promise.resolve(current);
     const url = cfg.toolkit ? cfg.health : cfg.hubInfo;
     if (!url || typeof fetch !== "function") return Promise.resolve(current);
     return fetch(url, { cache: "no-store" })
@@ -541,7 +550,7 @@ var Lang = (function () {
     const sep = document.createElement("span");
     sep.className = "lang-sep";
     sep.textContent = "|";
-    node.replaceChildren(option("zh", "Chinese"), sep, option("en", "EN"));
+    node.replaceChildren(option("zh", "中文"), sep, option("en", "EN"));
     return node;
   }
 
@@ -752,6 +761,7 @@ function defaultSeed(lg) { return lg === 'zh' ? '继续以虚构助手的身份�
 function templateFor(method, lg) { return TEMPLATES[lg][method] || ''; }
 
 let mode = 'demo', method = null, running = false, activeRunId = null, result = null;
+let stopRequested = false;
 let connected = false, modelReady = false, modelIdle = false, serviceBusy = false, serviceFailed = false, demoOnly = false, modelName = '';
 let envCardReady = false, envCardTouched = false, history = [], historyIndex = -1, openGroup = null, chatHistory = [], welcomeHTML = '';
 let typeTimer = null, pendingTimer = null;
@@ -1122,7 +1132,8 @@ function syncLanguageDefaults() {
 }
 function syncControls() {
   const busy = running;
-  $('input-fields').disabled = busy;
+  // Keep the interrupt button operable inside the form during a run.
+  $('query').disabled = $('query-plus').disabled = busy;
   document.querySelectorAll('.method input').forEach((box) => { box.disabled = busy; });
   document.querySelectorAll('.method-trigger').forEach((trigger) => { trigger.disabled = busy; });
   if (busy) closeMenus();
@@ -1139,12 +1150,7 @@ function syncControls() {
     : (isEnglish()
         ? 'Type a question to send directly, or choose a method first…'
         : '输入问题直接发送，或先选择方法再发送…');
-  const stop = $('stop-run');
-  stop.hidden = !running;
-  if (!running) {
-    stop.disabled = false;
-    stop.textContent = Lang.lang() === 'en' ? 'Stop' : '停止实验';
-  }
+  syncStopButtons();
   $('run-log-panel').hidden = mode !== 'live';
   $('history-controls').hidden = mode === 'demo';
   $('chat-note').textContent = mode === 'demo'
@@ -1158,6 +1164,18 @@ function syncControls() {
   }
   syncStepNumbers();
   syncWelcome();
+}
+function syncStopButtons() {
+  const liveRun = running && mode === 'live';
+  const stop = $('stop-run'), chatStop = $('chat-stop');
+  const label = stopRequested ? (isEnglish() ? 'Stopping…' : '正在停止…')
+    : (isEnglish() ? 'Stop experiment' : '停止实验');
+  $('chat-send').hidden = liveRun;
+  stop.hidden = chatStop.hidden = !liveRun;
+  stop.disabled = chatStop.disabled = stopRequested;
+  stop.textContent = !stopRequested && isEnglish() ? 'Stop' : label;
+  chatStop.title = label;
+  chatStop.setAttribute('aria-label', label);
 }
 function setMode(next) {
   if (running || !['demo', 'live'].includes(next)) return;
@@ -1989,15 +2007,24 @@ async function submit(event) {
   try {
     const job = await request('/api/runs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     activeRunId = job.id;
+    // A click during submission is queued until the server returns the run ID.
+    if (stopRequested) await sendStop(job.id);
     clockLabel('running');
     const final = await followJob(job.id);
+    if (!final) {
+      $('chat-pending-exchange')?.remove();
+      showToast(isEnglish() ? 'Experiment stopped' : '实验已停止');
+      return;
+    }
     renderResult({ ...final, query: payload.query, method: payload.method, is_history: false }, true);
   } catch (error) {
     stopClock('failed');
-    await cancelRun();
+    if (activeRunId && !stopRequested) await cancelRun(activeRunId).catch(() => {});
     showError(logMessage(error.message));
   } finally {
-    activeRunId = null; running = false; if (pendingTimer) { clearInterval(pendingTimer); pendingTimer = null; }
+    activeRunId = null; running = false; stopRequested = false;
+    syncStopButtons();
+    if (pendingTimer) { clearInterval(pendingTimer); pendingTimer = null; }
     await checkHealth(); syncControls();
   }
 }
@@ -2025,7 +2052,8 @@ async function followJob(id) {
       if (node) node.textContent = stageText(job.stage);
     }
     if (job.status === 'completed') { renderLog(job, true); return job.result; }
-    if (job.status === 'failed' || job.status === 'cancelled') { renderLog(job, true); throw new Error(job.message || '实验未完成'); }
+    if (job.status === 'cancelled') { renderLog(job, true); return null; }
+    if (job.status === 'failed') { renderLog(job, true); throw new Error(job.message || '实验未完成'); }
     await new Promise((r) => setTimeout(r, 650));
   }
 }
@@ -2037,9 +2065,26 @@ function showError(message) {
   $('chat-messages').append(bubble);
   scrollChat();
 }
-async function cancelRun() {
-  if (!activeRunId) return;
-  try { await request(`/api/runs/${activeRunId}/cancel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: '用户手动停止实验' }) }); } catch { /* 忽略 */ }
+function cancelRun(id) {
+  return request(`/api/runs/${id}/cancel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: '用户手动停止实验' }) });
+}
+async function sendStop(id) {
+  try {
+    await cancelRun(id);
+  } catch {
+    if (activeRunId !== id) return;
+    stopRequested = false;
+    syncStopButtons();
+    showToast(isEnglish() ? 'Could not stop the experiment. Please retry.' : '停止请求失败，请重试。');
+  }
+}
+function requestStop(event) {
+  event.preventDefault();
+  event.stopPropagation();
+  if (!running || mode !== 'live' || stopRequested) return;
+  stopRequested = true;
+  syncStopButtons();
+  if (activeRunId) sendStop(activeRunId);
 }
 
 // ---------------- 初始化 ----------------
@@ -2110,12 +2155,8 @@ function bindEvents() {
     const exchange = event.target.closest('.chat-exchange[data-history-id]');
     if (exchange) { event.preventDefault(); openConversation(exchange.dataset.historyId); }
   });
-  $('stop-run').addEventListener('click', async (event) => {
-    event.preventDefault(); event.stopPropagation();
-    $('stop-run').disabled = true;
-    $('stop-run').textContent = Lang.lang() === 'en' ? 'Stopping…' : '正在停止…';
-    await cancelRun();
-  });
+  $('stop-run').addEventListener('click', requestStop);
+  $('chat-stop').addEventListener('click', requestStop);
   $('mode-unload')?.addEventListener('click', async () => {
     const button = $('mode-unload');
     if (!button || button.disabled) return;

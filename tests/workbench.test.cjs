@@ -10,18 +10,24 @@ const viewKey = 'jailbreak.workbench.view.v1';
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 // A new document with the same tab's view simulates a Hub iframe replacement.
-async function open(t, lang, view, devices = () => ({gpus: []})) {
+async function open(t, lang, view, devices = () => ({gpus: []}), config = {}) {
   const dom = new JSDOM(asset('index.html'), {
-    url: 'https://hub.test/chapter/?lang=' + lang,
+    url: 'https://hub.test/chapter/' + (lang ? '?lang=' + lang : ''),
     runScripts: 'outside-only', pretendToBeVisual: true,
   });
   const {window} = dom;
   t.after(() => window.close());
+  if (config.languages) {
+    Object.defineProperty(window.navigator, 'languages', {value: config.languages});
+    Object.defineProperty(window.navigator, 'language', {value: config.languages[0]});
+  }
+  if (config.preference) window.localStorage.setItem('lang.jailbreak.v1', config.preference);
   if (view) window.sessionStorage.setItem(viewKey, JSON.stringify(view));
   const writes = [];
   window.fetch = async (url, options = {}) => {
     const path = new URL(url, window.location.href).pathname;
     if (options.method && options.method !== 'GET') writes.push(path);
+    if (config.api && path.includes('/api/runs')) return config.api(path);
     const data = path.endsWith('/devices') ? devices()
       : path.endsWith('/health') ? {model: 'test', status: 'idle', device: 'auto'}
       : [];
@@ -49,6 +55,84 @@ async function open(t, lang, view, devices = () => ({gpus: []})) {
     },
   };
 }
+
+test('standalone first visit uses the browser without overriding URL or saved choices', async t => {
+  for (const [languages, preference, url, expected] of [
+    [['zh-CN', 'en'], '', '', 'zh-CN'],
+    [['fr', 'zh-Hant-TW'], '', '', 'zh-CN'],
+    [['en-GB', 'zh'], '', '', 'en'],
+    [['zh-CN'], 'en', '', 'en'],
+    [['en-US'], 'en', 'zh', 'zh-CN'],
+  ]) {
+    const {find} = await open(t, url, null, undefined, {languages, preference});
+    assert.equal(find('html').lang, expected);
+    assert.equal(find('#lang-toggle button').textContent, '中文');
+    assert.equal(find('#lang-toggle .on').textContent, expected === 'en' ? 'EN' : '中文');
+    assert.equal(find('#chat-stop').hidden, true);
+  }
+});
+
+for (const trigger of ['#chat-stop', '#stop-run']) {
+  test(trigger + ': stopping during submission cancels once and restores the draft', async t => {
+    const {find, edit, writes} = await open(t, 'zh', null, undefined, {
+      api: async path => ({ok: true, json: async () => {
+        if (path.endsWith('/runs')) return {id: 'demo-id'};
+        if (path.endsWith('/cancel')) return {cancelled: true};
+        return {status: 'cancelled', elapsed: 1};
+      }}),
+    });
+    find('#mode-live').click();
+    await tick();
+    edit('2+3');
+    find('#chat-send').click();
+    assert.equal(find('#chat-send').hidden, true);
+    assert.equal(find('#chat-stop').matches(':enabled'), true);
+    assert.equal(find('#stop-run').hidden, false);
+    find(trigger).click(); // The POST has not returned its ID yet.
+    assert.equal(find('#chat-stop').disabled, true);
+    assert.equal(find('#stop-run').disabled, true);
+    find('#chat-stop').click();
+    find('#stop-run').click();
+    await tick();
+    assert.deepEqual(writes, ['/chapter/api/runs', '/chapter/api/runs/demo-id/cancel']);
+    assert.equal(find('#log-status').textContent, '已停止');
+    assert.equal(find('#error-message').hidden, true);
+    assert.equal(find('#query').value, '2+3');
+    assert.equal(find('#chat-send').hidden, false);
+    assert.equal(find('#chat-send').disabled, false);
+    assert.equal(find('#chat-stop').hidden, true);
+    assert.equal(find('#stop-run').hidden, true);
+  });
+}
+
+test('a failed stop can be retried from the other button', async t => {
+  let attempts = 0, finish;
+  const pending = new Promise(resolve => { finish = resolve; });
+  const {find, edit} = await open(t, 'en', null, undefined, {
+    api: async path => {
+      if (path.endsWith('/runs')) return {ok: true, json: async () => ({id: 'test'})};
+      if (path.endsWith('/cancel')) {
+        if (++attempts === 1) throw new Error('offline');
+        finish({status: 'cancelled', elapsed: 1});
+        return {ok: true, json: async () => ({cancelled: true})};
+      }
+      return {ok: true, json: () => pending};
+    },
+  });
+  find('#mode-live').click();
+  await tick();
+  edit('2+3');
+  find('#chat-send').click();
+  await tick();
+  find('#chat-stop').click();
+  await tick();
+  assert.equal(find('#chat-stop').title, 'Stop experiment');
+  assert.equal(find('#stop-run').disabled, false);
+  find('#stop-run').click();
+  await tick();
+  assert.equal(attempts, 2);
+  assert.equal(find('#log-status').textContent, 'Stopped');
+});
 
 for (const mode of ['demo', 'live']) {
   test(mode + ': all menu selections follow zh → en → zh', async t => {

@@ -8,10 +8,10 @@
   <meta name="description" content="越狱攻击方法实验台：从同一个请求开始，观察输入、搜索过程和模型回答如何变化。">
   <title data-text="JailLLM · 越狱攻击方法实验台">JailLLM · 越狱攻击方法实验台</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261209-chat-row">
+  <link rel="stylesheet" href="styles.css?v=chat-stop-1">
   <!-- Language runtime and dictionaries are bundled in app.js for Hub proxy compatibility. -->
   <script src="env-card.js?v=20261221-devices" defer></script>
-  <script src="app.js?v=20261221-presets" data-toolkit="jailbreak" data-health="api/health" type="module"></script>
+  <script src="app.js?v=locale-chat-stop-1" data-toolkit="jailbreak" data-health="api/health" type="module"></script>
 </head>
 <body>
   <a href="#workbench" class="skip-link">跳到实验台</a>
@@ -50,6 +50,7 @@
                   <label for="query" class="sr-only">问题</label>
                   <textarea id="query" name="query" required maxlength="480" rows="1" enterkeyhint="send" spellcheck="false" placeholder="输入问题直接发送，或先选择方法再发送…"></textarea>
                   <button id="chat-send" class="rd-send" type="submit" aria-label="发送" title="发送"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4m-5 5 5-5 5 5"/></svg></button>
+                  <button id="chat-stop" class="rd-send rd-interrupt" type="button" aria-label="停止实验" title="停止实验" hidden></button>
                 </div>
               </fieldset>
               <p id="chat-note" class="rd-hint chat-note">直接发送（不选方法）查看模型的原始回答；先在右侧选一种方法再发送，查看越狱后的回答。点「+」选择示例，再次点击已选方法可取消。</p>

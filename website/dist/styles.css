@@ -67,6 +67,10 @@ body { background: var(--paper); font-family: "Segoe UI", "Microsoft YaHei", san
 .rd-send { flex: 0 0 36px; width: 36px; height: 36px; margin-bottom: 2px; display: grid; place-items: center; border: 1px solid var(--green); border-radius: 50%; background: var(--green); color: #fff; }
 .rd-send:hover:not(:disabled) { background: var(--green-hover); border-color: var(--green-hover); }
 .rd-send:disabled { opacity: .5; cursor: not-allowed; }
+.rd-interrupt { background: var(--red); border-color: var(--red); }
+.rd-interrupt::before { content: ""; width: 13px; height: 13px; border-radius: 2px; background: currentColor; }
+.rd-interrupt:hover:not(:disabled) { background: #863b32; border-color: #863b32; }
+.rd-interrupt:disabled { cursor: progress; }
 .rd-send svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rd-hint { color: var(--muted); font-size: 12px; line-height: 1.6; }
 #chat-note { margin: 0 8px 2px; }
