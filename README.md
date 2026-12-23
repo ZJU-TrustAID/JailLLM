@@ -1,5 +1,7 @@
 # JailLLM：大模型越狱攻击实验工具包
 
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-167E82)](LICENSE)
+
 [教材正文](https://trustllm.trustaid.net/model/book/jailbreak/) · [教材工具包页面](https://trustllm.trustaid.net/model/toolkit/jailllm/) · [TrustLLM Hub](https://github.com/ZJU-TrustAID/TrustLLM) · [命令行与 Python 参考](docs/cli.md) · [更新日志](CHANGELOG.md)
 
 JailLLM 是《可信大模型 · 模型篇》第 3 章“越狱攻击”的配套工具包，涵盖人工设计、模型生成和优化驱动三类共 [11 种方法](#方法一览)。你可以用同一个问题做对照实验，查看每种方法如何改变模型收到的输入，以及模型的回答有何不同。
@@ -228,3 +230,7 @@ AutoDAN 在网页中归入“模型生成”，其搜索过程也会产生优化
 
 - [命令行与 Python 参考](docs/cli.md) · [方法说明](docs/methods.md) · [输入输出示例](docs/user_guide.md)
 - [实现与原论文的差异](docs/implementation_notes.md) · [架构说明](docs/architecture.md) · [开发与测试](docs/development.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
+
+## 许可协议
+
+本项目代码采用 [Apache License 2.0](LICENSE) 协议，另有声明的部分除外。第三方代码、模型和数据集遵循各自的许可协议。详见[第三方声明](THIRD_PARTY_NOTICES.md)。
