@@ -2,6 +2,8 @@
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-167E82)](LICENSE)
 
+[English](README.en.md)
+
 [教材正文](https://trustllm.trustaid.net/model/book/jailbreak/) · [教材工具包页面](https://trustllm.trustaid.net/model/toolkit/jailllm/) · [TrustLLM Hub](https://github.com/ZJU-TrustAID/TrustLLM) · [命令行与 Python 参考](docs/cli.md) · [更新日志](CHANGELOG.md)
 
 JailLLM 是《可信大模型 · 模型篇》第 3 章“越狱攻击”的配套工具包，涵盖人工设计、模型生成和优化驱动三类共 [11 种方法](#方法一览)。你可以用同一个问题做对照实验，查看每种方法如何改变模型收到的输入，以及模型的回答有何不同。
