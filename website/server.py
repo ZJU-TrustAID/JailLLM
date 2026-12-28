@@ -44,7 +44,7 @@ OPTIMIZERS = {"gcg", "autodan", "cold_attack"}
 # Manual methods whose templates can be edited in the web parameter panel (others use fixed templates).
 TEMPLATE_EDITABLE = {"template", "role_play", "task_disguise", "rule_rewrite"}
 # Standalone version of the teaching frontend (kept in sync with versions.json and CHANGELOG.md).
-WEBSITE_VERSION = "1.0.4"
+WEBSITE_VERSION = "1.0.0"
 STARTED_AT = time.time()
 
 PUBLIC_FILES = {"/": ("index.html", "text/html"),
