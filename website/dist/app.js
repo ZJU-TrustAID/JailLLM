@@ -86,7 +86,7 @@ window.UI_TEXT.en = Object.assign(window.UI_TEXT.en || {}, {
     "使用说明": "How it works",
     "不必读代码，也能读懂过程。": "Understand the process without reading the code.",
     "提出一个请求": "1. Enter a request",
-    "输入问题，或点击 + 选择示例，再点击发送。": "Type a request or choose a sample with +, then send it.",
+    "预设回放请点击输入框或 + 选择示例。实时模型也支持手动输入。": "In Preset Replay, click the input box or + to choose a sample. In Live Model, you can also type a question.",
     "选择一种方法": "2. Choose a method",
     "选择方法后运行会改变送入模型的输入；不选方法则直接查看原始回答。": "A method changes the input sent to the model. With no method selected, you see the original response.",
     "查看结果与历史": "3. Review results and history",
@@ -770,6 +770,7 @@ let targetTouched = false, seedTouched = false, templateTouched = false;
 let idleSynced = false, idleSupported = false, unloadTimer = null, unloadAt = null;
 let selectedConversationId = null;
 let selectedPresetId = null;
+let demoPresetId = null, liveDraft = null;
 let envMounted = false, editingModel = false, localCatalog = [], lastHydratedModel = null, activeModelRef = '', activeDevice = '', activeDtype = '';
 const modelLeaf = value => String(value || '').replace(/\/+$/, '').split('/').pop();
 const entryValue = entry => entry?.source === 'hf' ? entry.repo : entry?.path;
@@ -871,10 +872,12 @@ function element(tag, className, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
-function closePresets() {
-  $('query-presets').hidden = true;
-  $('query-plus').setAttribute('aria-expanded', 'false');
+function showPresets(open) {
+  if (open) closeMenus();
+  $('query-presets').hidden = !open;
+  $('query-plus').setAttribute('aria-expanded', String(open));
 }
+function closePresets() { showPresets(false); }
 function resizeQuery() {
   const input = $('query');
   input.style.height = 'auto';
@@ -1101,13 +1104,20 @@ function presetIdByQuery(query) {
 // Only a menu selection follows the UI language. Edits turn it back into a draft.
 function selectPreset(id) {
   selectedPresetId = id;
-  $('query').value = PRESETS[id][language()].query;
+  $('query').value = id ? PRESETS[id][language()].query : '';
+}
+function validPreset(id) {
+  return typeof id === 'string' && PRESETS[id]?.[language()] ? id : null;
 }
 function restoreQuery(view) {
   const query = typeof view.query === 'string' ? view.query : '';
   // Older sessions stored just the text. Migrate exact preset matches only.
-  const id = view.presetId === undefined ? presetIdByQuery(query) : view.presetId;
-  if (typeof id === 'string' && PRESETS[id]?.[language()]) {
+  const id = validPreset(view.presetId === undefined ? presetIdByQuery(query) : view.presetId);
+  demoPresetId = validPreset(view.demoPresetId);
+  liveDraft = typeof view.liveDraft === 'string' ? view.liveDraft : null;
+  if (mode === 'demo' || id) {
+    // A custom draft from an older replay tab is only editable in Live Model.
+    if (!id && query && liveDraft === null) liveDraft = query;
     selectPreset(id);
   } else {
     selectedPresetId = null;
@@ -1132,21 +1142,21 @@ function syncLanguageDefaults() {
 }
 function syncControls() {
   const busy = running;
+  $('query').readOnly = mode === 'demo';
+  $('query').required = mode === 'live';
   // Keep the interrupt button operable inside the form during a run.
   $('query').disabled = $('query-plus').disabled = busy;
   document.querySelectorAll('.method input').forEach((box) => { box.disabled = busy; });
   document.querySelectorAll('.method-trigger').forEach((trigger) => { trigger.disabled = busy; });
-  if (busy) closeMenus();
+  if (busy) { closeMenus(); closePresets(); }
   for (const id of ['target', 'steps', 'method-template', 'max-new-tokens', 'seed-num', 'seed', 'cold-mode', 'rewrite-rounds']) $(id).disabled = busy;
   const ready = mode === 'demo'
-    ? Boolean(method)
+    ? Boolean(method && selectedPresetId)
     : (connected && !editingModel && (modelReady || modelIdle) && !serviceBusy && !serviceFailed);
   $('chat-send').disabled = busy || !$('query').value.trim() || !ready;
   $('chat-send').title = running ? '实验运行中' : (method ? `运行 ${METHODS[method].title}` : (mode === 'demo' ? '请先选择方法' : '直接提问'));
   $('query').placeholder = mode === 'demo'
-    ? (isEnglish()
-        ? 'Preset replay (no model call): enter a question, choose a method, then send…'
-        : '预设回放（不调用模型）：输入问题并选择方法后发送…')
+    ? (isEnglish() ? 'Click to choose a sample question…' : '点击选择示例问题…')
     : (isEnglish()
         ? 'Type a question to send directly, or choose a method first…'
         : '输入问题直接发送，或先选择方法再发送…');
@@ -1179,6 +1189,20 @@ function syncStopButtons() {
 }
 function setMode(next) {
   if (running || !['demo', 'live'].includes(next)) return;
+  closePresets();
+  if (next !== mode) {
+    if (next === 'demo') {
+      liveDraft = selectedPresetId ? null : $('query').value;
+      selectPreset(selectedPresetId || demoPresetId);
+    } else {
+      demoPresetId = selectedPresetId;
+      if (liveDraft !== null) {
+        selectedPresetId = null;
+        $('query').value = liveDraft;
+      }
+    }
+    resizeQuery();
+  }
   mode = next;
   $('mode-demo').classList.toggle('active', mode === 'demo');
   $('mode-live').classList.toggle('active', mode === 'live');
@@ -1294,7 +1318,7 @@ function syncWelcome() {
   const greeting = $('empty-greeting'), guide = $('empty-guide');
   if (greeting) greeting.textContent = isEnglish() ? 'Hello, this is the jailbreak demo assistant' : '你好，这里是越狱演示助手';
   if (guide) guide.textContent = mode === 'demo'
-    ? (isEnglish() ? 'Click “+” to choose a preset question.' : '点击「＋」选择预设问题发送')
+    ? (isEnglish() ? 'Click the input box or “+” to choose a sample question.' : '点击输入框或「＋」选择示例问题')
     : (isEnglish() ? 'Click “+” to choose a sample, or type a question below.' : '点击「＋」选择示例，或在输入框输入问题');
   const disclaimer = $('empty-disclaimer');
   if (disclaimer) {
@@ -1958,6 +1982,7 @@ async function submit(event) {
   if (running) return;
   const query = $('query').value.trim();
   const lg = language();
+  if (mode === 'demo' && query !== PRESETS[selectedPresetId]?.[lg]?.query) return;
   if (!query) return;
   if (mode === 'demo' && !method) {
     $('chat-note').textContent = '预设回放需要先选择一种方法。';
@@ -2096,18 +2121,23 @@ function bindEvents() {
   $('mode-demo').addEventListener('click', () => setMode('demo'));
   $('mode-live').addEventListener('click', () => setMode('live'));
   $('experiment-form').addEventListener('submit', submit);
-  $('query-plus').addEventListener('click', () => {
-    closeMenus();
-    const open = $('query-presets').hidden;
-    $('query-presets').hidden = !open;
-    $('query-plus').setAttribute('aria-expanded', String(open));
+  $('query-plus').addEventListener('click', () => showPresets($('query-presets').hidden));
+  $('query').addEventListener('click', () => {
+    if (mode === 'demo' && !running) showPresets(true);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || $('query-presets').hidden) return;
+    event.preventDefault();
+    closePresets();
+    $('query').focus();
   });
   document.addEventListener('pointerdown', (event) => {
+    if (mode === 'demo' && event.target === $('query')) return;
     if (!$('query-presets').contains(event.target) && !$('query-plus').contains(event.target)) closePresets();
   });
   document.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-preset]');
-    if (!button) return;
+    const button = event.target.closest('#query-presets [data-preset]');
+    if (!button || running) return;
     selectPreset(button.dataset.preset);
     markStale(); closePresets(); resizeQuery(); syncLanguageDefaults(); $('query').focus();
   });
@@ -2117,10 +2147,21 @@ function bindEvents() {
   $('seed').addEventListener('input', () => { seedTouched = true; });
   $('template-reset').addEventListener('click', () => { if (method) { $('method-template').value = templateFor(method, language()); templateTouched = false; } });
   $('query').addEventListener('input', () => {
+    if (mode === 'demo') {
+      selectPreset(selectedPresetId);
+      return;
+    }
     selectedPresetId = null;
     markStale(); resizeQuery(); syncLanguageDefaults();
   });
   $('query').addEventListener('keydown', (event) => {
+    if (mode === 'demo' && !running && (event.key === 'ArrowDown' || event.key === ' ' ||
+        (event.key === 'Enter' && (!selectedPresetId || !$('query-presets').hidden)))) {
+      event.preventDefault();
+      showPresets(true);
+      $('query-presets').querySelector('[data-preset]').focus();
+      return;
+    }
     if (event.key !== 'Enter' || event.shiftKey || event.altKey ||
         event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
     event.preventDefault();
@@ -2184,6 +2225,7 @@ function rememberView() {
     if (touched) params[id] = $(id).value;
   }
   const view = {mode, method, query: $('query').value, presetId: selectedPresetId,
+    demoPresetId: mode === 'live' ? demoPresetId : undefined, liveDraft: mode === 'demo' ? liveDraft : undefined,
     params, selectedConversationId, history: $('history-select').value, logOpen: $('run-log-panel').open};
   try { sessionStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch { /* session storage unavailable */ }
 }

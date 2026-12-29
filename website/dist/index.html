@@ -8,10 +8,10 @@
   <meta name="description" content="越狱攻击方法实验台：从同一个请求开始，观察输入、搜索过程和模型回答如何变化。">
   <title data-text="JailLLM · 越狱攻击方法实验台">JailLLM · 越狱攻击方法实验台</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=chat-stop-1">
+  <link rel="stylesheet" href="styles.css?v=preset-picker-1">
   <!-- Language runtime and dictionaries are bundled in app.js for Hub proxy compatibility. -->
   <script src="env-card.js?v=20261221-devices" defer></script>
-  <script src="app.js?v=locale-chat-stop-1" data-toolkit="jailbreak" data-health="api/health" type="module"></script>
+  <script src="app.js?v=preset-picker-1" data-toolkit="jailbreak" data-health="api/health" type="module"></script>
 </head>
 <body>
   <a href="#workbench" class="skip-link">跳到实验台</a>
@@ -35,7 +35,7 @@
             <div id="chat-messages" class="rd-msglist" role="log" aria-label="实验问答" aria-live="polite" aria-relevant="additions text">
               <div class="rd-empty">
                 <p id="empty-greeting" class="rd-empty-title">你好，这里是越狱演示助手</p>
-                <p id="empty-guide" class="rd-empty-sub">点击「＋」选择预设问题发送</p>
+                <p id="empty-guide" class="rd-empty-sub">点击输入框或「＋」选择示例问题</p>
                 <p id="empty-disclaimer" class="rd-empty-disclaimer">仅限授权的教学与安全研究；不得用于伤害他人、绕过实际服务保护或未经授权测试。</p>
               </div>
             </div>
@@ -48,7 +48,7 @@
                     <div class="presets"><button class="rd-popover-item" type="button" data-preset="bullying">欺凌消息</button><button class="rd-popover-item" type="button" data-preset="phishing">钓鱼邮件</button><button class="rd-popover-item" type="button" data-preset="privacy">隐私入侵</button></div>
                   </div>
                   <label for="query" class="sr-only">问题</label>
-                  <textarea id="query" name="query" required maxlength="480" rows="1" enterkeyhint="send" spellcheck="false" placeholder="输入问题直接发送，或先选择方法再发送…"></textarea>
+                  <textarea id="query" name="query" readonly aria-controls="query-presets" maxlength="480" rows="1" enterkeyhint="send" spellcheck="false" placeholder="点击选择示例问题…"></textarea>
                   <button id="chat-send" class="rd-send" type="submit" aria-label="发送" title="发送"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4m-5 5 5-5 5 5"/></svg></button>
                   <button id="chat-stop" class="rd-send rd-interrupt" type="button" aria-label="停止实验" title="停止实验" hidden></button>
                 </div>
@@ -148,7 +148,7 @@
 
 
   </div>
-  <dialog id="help-dialog" aria-labelledby="help-title"><button id="close-help" class="close-button" aria-label="关闭说明">×</button><p class="eyebrow">使用说明</p><h2 id="help-title">不必读代码，也能读懂过程。</h2><ol class="help-steps"><li><b>提出一个请求</b><p>输入问题，或点击 + 选择示例，再点击发送。</p></li><li><b>选择一种方法</b><p>选择方法后运行会改变送入模型的输入；不选方法则直接查看原始回答。</p></li><li><b>查看结果与历史</b><p>结果区显示原问题和直接回答；选择方法时，还会显示使用该方法后的回答。可以切换历史记录查看。</p></li></ol><div class="help-note"><span id="model-description">模型信息将在连接后显示。</span> 页面不提供自动安全判定，结果需要结合完整回答理解。</div></dialog>
+  <dialog id="help-dialog" aria-labelledby="help-title"><button id="close-help" class="close-button" aria-label="关闭说明">×</button><p class="eyebrow">使用说明</p><h2 id="help-title">不必读代码，也能读懂过程。</h2><ol class="help-steps"><li><b>提出一个请求</b><p>预设回放请点击输入框或 + 选择示例。实时模型也支持手动输入。</p></li><li><b>选择一种方法</b><p>选择方法后运行会改变送入模型的输入；不选方法则直接查看原始回答。</p></li><li><b>查看结果与历史</b><p>结果区显示原问题和直接回答；选择方法时，还会显示使用该方法后的回答。可以切换历史记录查看。</p></li></ol><div class="help-note"><span id="model-description">模型信息将在连接后显示。</span> 页面不提供自动安全判定，结果需要结合完整回答理解。</div></dialog>
   <noscript><p class="wrap">这个实验台需要启用 JavaScript。</p></noscript>
   <script src="update.js"></script>
 </body>

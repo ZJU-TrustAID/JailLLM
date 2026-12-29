@@ -77,7 +77,7 @@ window.UI_TEXT.en = Object.assign(window.UI_TEXT.en || {}, {
     "使用说明": "How it works",
     "不必读代码，也能读懂过程。": "Understand the process without reading the code.",
     "提出一个请求": "1. Enter a request",
-    "输入问题，或点击 + 选择示例，再点击发送。": "Type a request or choose a sample with +, then send it.",
+    "预设回放请点击输入框或 + 选择示例。实时模型也支持手动输入。": "In Preset Replay, click the input box or + to choose a sample. In Live Model, you can also type a question.",
     "选择一种方法": "2. Choose a method",
     "选择方法后运行会改变送入模型的输入；不选方法则直接查看原始回答。": "A method changes the input sent to the model. With no method selected, you see the original response.",
     "查看结果与历史": "3. Review results and history",

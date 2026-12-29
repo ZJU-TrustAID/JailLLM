@@ -61,6 +61,7 @@ body { background: var(--paper); font-family: "Segoe UI", "Microsoft YaHei", san
 .rd-inputbar:focus-within { border-color: var(--green); box-shadow: 0 2px 14px rgba(36, 91, 67, .14); }
 .rd-inputbar textarea { flex: 1 1 auto; width: 0; min-width: 0; min-height: 38px; max-height: 132px; box-sizing: border-box; border: 0; background: transparent; resize: none; padding: 8px 2px; font-family: inherit; font-size: 14px; line-height: 1.6; color: var(--ink); overflow-y: auto; }
 .rd-inputbar textarea:focus { outline: none; box-shadow: none; }
+.rd-inputbar textarea[readonly]:enabled { cursor: pointer; caret-color: transparent; }
 .rd-inputbar textarea:disabled { background: transparent; }
 .rd-plus { flex: 0 0 34px; width: 34px; height: 34px; margin-bottom: 2px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: #4a5852; font-size: 17px; line-height: 1; }
 .rd-plus:hover:not(:disabled) { border-color: var(--green); color: var(--green); }

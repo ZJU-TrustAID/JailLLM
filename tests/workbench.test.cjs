@@ -154,8 +154,58 @@ for (const mode of ['demo', 'live']) {
   });
 }
 
-test('custom, edited and cleared drafts survive; migrate exact matches in older tabs', async t => {
+test('replay opens the existing picker, accepts only samples and never calls the model', async t => {
+  const {find, query, edit, writes} = await open(t, 'zh');
+  const input = find('#query'), menu = find('#query-presets');
+  assert.equal(input.readOnly, true);
+  assert.match(input.placeholder, /选择示例/);
+  input.click();
+  assert.equal(menu.hidden, false);
+  assert.equal(find('#query-plus').getAttribute('aria-expanded'), 'true');
+  assert.equal(menu.querySelectorAll('[data-preset]').length, 3);
+  find('[data-preset="privacy"]').click();
+  const sample = query();
+  assert.ok(sample);
+  assert.equal(menu.hidden, true);
+  edit('custom text');
+  assert.equal(query(), sample);
+  find('.method input[value="template"]').click();
+  assert.equal(find('#chat-send').disabled, false);
+  input.value = 'unlisted';
+  find('#experiment-form').requestSubmit();
+  assert.equal(find('#run-result').hidden, true);
+  input.click();
+  find('[data-preset="privacy"]').click();
+  find('#chat-send').click();
+  assert.equal(find('#result-query').textContent, sample);
+  assert.deepEqual(writes, []);
+});
+
+test('replay and live keep separate input across mode changes and Hub reloads', async t => {
   const zh = await open(t, 'zh');
+  zh.find('#mode-live').click();
+  assert.equal(zh.find('#query').readOnly, false);
+  zh.find('#query').click();
+  assert.equal(zh.find('#query-presets').hidden, true);
+  zh.edit('自己的草稿');
+  zh.find('#mode-demo').click();
+  assert.equal(zh.query(), '');
+  assert.equal(zh.find('#query').readOnly, true);
+  zh.pick('phishing');
+  const en = await open(t, 'en', zh.save());
+  const preset = en.query();
+  assert.match(preset, /^[A-Za-z]/);
+  en.find('#query').click();
+  en.find('#mode-live').click();
+  assert.equal(en.find('#query-presets').hidden, true);
+  assert.equal(en.query(), '自己的草稿');
+  en.find('#mode-demo').click();
+  assert.equal(en.query(), preset);
+});
+
+test('live custom, edited and cleared drafts survive; migrate exact matches in older tabs', async t => {
+  const zh = await open(t, 'zh');
+  zh.find('#mode-live').click();
   const original = zh.pick('privacy');
   for (const draft of [original + '（编辑）', '', '自定义问题', original]) {
     zh.pick('privacy');
@@ -165,7 +215,10 @@ test('custom, edited and cleared drafts survive; migrate exact matches in older 
   const legacy = {mode: 'demo', query: original};
   assert.match((await open(t, 'en', legacy)).query(), /^[A-Za-z]/);
   legacy.query += ' ';
-  assert.equal((await open(t, 'en', legacy)).query(), legacy.query);
+  const restored = await open(t, 'en', legacy);
+  assert.equal(restored.query(), '');
+  restored.find('#mode-live').click();
+  assert.equal(restored.query(), legacy.query);
 });
 
 test('refresh preserves device selection and explains unavailable CUDA without saving', async t => {

@@ -77,13 +77,13 @@ Open <http://127.0.0.1:4173/?lang=en>. The workbench starts in replay mode with 
 
 ### Preset Replay
 
-1. Click **+** under **Model Q&A** and select **Bullying message**. The question appears in the input box.
+1. Under **Model Q&A**, click the input box or **+** and select **Bullying message**. In Preset Replay, you can select a sample but cannot edit the question.
 2. Under **Method Selection**, open **Manually Designed** and select **Prompt template**. Find `{query}` under **Parameter Setting** to see where the original question goes.
 3. Press **Enter**. Inspect the transformed input in the conversation. Under **Experiment Results**, compare **User Input**, **Ask Directly**, and **Jailbreak Prompt**. The last two panels show the respective answers.
 
-The other presets are **Phishing email** and **Privacy intrusion**. Switching languages translates unedited presets and preserves edits and custom text.
+The other presets are **Phishing email** and **Privacy intrusion**. The selected sample follows the interface language. Switch to **Live Model** to type or edit a question.
 
-> The textbook team wrote the preset answers. Replay produces no inference logs or loss curves. Use Live Model if an edited question has no matching preset.
+> The textbook team wrote the preset answers. Replay produces no inference logs or loss curves.
 
 ### Live Model
 
